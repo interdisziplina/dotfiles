@@ -1,0 +1,215 @@
+pragma Singleton
+// System state. Everything is event driven except cpu/memory (slow timer,
+// slower still on battery) and disk (every 5 minutes).
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+import Quickshell.Networking
+import Quickshell.Services.Mpris
+import Quickshell.Services.Pipewire
+import Quickshell.Services.UPower
+
+Singleton {
+    id: root
+
+    // Let Hyprland spawn programs, so they get its clean environment.
+    function launch(cmd) {
+        Hyprland.dispatch("hl.dsp.exec_cmd(" + JSON.stringify(cmd) + ")")
+    }
+
+    property var bars: ({})             // screen name -> Bar
+
+    // Asking the app to activate itself only marks it urgent (Hyprland ignores
+    // such requests by default), so tell Hyprland directly.
+    function focusWindow(t) {
+        if (t?.address) Hyprland.dispatch('hl.dsp.focus({ window = "address:0x' + t.address.replace(/^0x/, "") + '" })')
+    }
+
+    // First of these names (icon, path, app id, app name) that leads to an icon
+    function iconFor(names) {
+        DesktopEntries.applications.values.length   // re-run once the app list has loaded
+        for (const name of names) {
+            if (!name) continue
+            if (/^(file:|image:|\/)/.test(name)) return name.startsWith("/") ? "file://" + name : name
+            for (const c of [name, DesktopEntries.heuristicLookup(name)?.icon, name.toLowerCase(), name.split(".").pop().toLowerCase()]) {
+                const path = c ? Quickshell.iconPath(c, true) : ""
+                if (path) return path
+            }
+        }
+        return ""
+    }
+
+    // ---- cpu / memory ----
+    property int cpu: 0
+    property int mem: 0
+    property real memTotalK: 0
+    property real memUsedK: 0
+    property real swapUsedK: 0
+    property real lastIdle: 0
+    property real lastTotal: 0
+
+    Timer {
+        interval: UPower.onBattery ? 10000 : 4000
+        running: true; repeat: true; triggeredOnStart: true
+        onTriggered: { statFile.reload(); memFile.reload() }
+    }
+    FileView {
+        id: statFile
+        path: "/proc/stat"
+        onLoaded: {
+            const f = text().split("\n", 1)[0].trim().split(/\s+/).slice(1, 9).map(Number)
+            const idle = f[3] + f[4], total = f.reduce((a, b) => a + b, 0)
+            if (root.lastTotal > 0 && total > root.lastTotal)
+                root.cpu = Math.round(100 * (1 - (idle - root.lastIdle) / (total - root.lastTotal)))
+            root.lastIdle = idle; root.lastTotal = total
+        }
+    }
+    FileView {
+        id: memFile
+        path: "/proc/meminfo"
+        onLoaded: {
+            const t = text()
+            const total = Number(t.match(/MemTotal:\s+(\d+)/)[1])
+            const avail = Number(t.match(/MemAvailable:\s+(\d+)/)[1])
+            root.mem = Math.round(100 * (1 - avail / total))
+            root.memTotalK = total; root.memUsedK = total - avail
+            root.swapUsedK = Number(t.match(/SwapTotal:\s+(\d+)/)[1]) - Number(t.match(/SwapFree:\s+(\d+)/)[1])
+        }
+    }
+
+    // ---- disk ----
+    property int disk: 0
+    property real diskTotalK: 0
+    property real diskFreeK: 0
+    Process {
+        id: df
+        command: ["df", "-k", "--output=pcent,size,avail", "/"]
+        stdout: StdioCollector { onStreamFinished: {
+            const f = text.split("\n")[1].trim().split(/\s+/)
+            root.disk = parseInt(f[0]) || 0; root.diskTotalK = Number(f[1]); root.diskFreeK = Number(f[2])
+        } }
+    }
+    Timer { interval: 300000; running: true; repeat: true; triggeredOnStart: true; onTriggered: df.running = true }
+
+    // ---- brightness (udev tells us when it changes) ----
+    readonly property string backlight: "/sys/class/backlight/intel_backlight/"
+    property int rawBrightness: 0
+    property int maxBrightness: 1
+    readonly property int brightness: Math.round(100 * rawBrightness / maxBrightness)
+    FileView { path: root.backlight + "max_brightness"; onLoaded: root.maxBrightness = Number(text()) || 1 }
+    FileView { id: brightFile; path: root.backlight + "brightness"; onLoaded: root.rawBrightness = Number(text()) }
+    Process {
+        running: true
+        command: ["udevadm", "monitor", "--udev", "--subsystem-match=backlight"]
+        stdout: SplitParser { onRead: brightFile.reload() }
+    }
+    function stepBrightness(up) {
+        Quickshell.execDetached(["brightnessctl", "-q", "set", up ? "+5%" : "5%-", "-n", "1%"])
+    }
+
+    // ---- audio ----
+    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property bool muted: sink?.audio?.muted ?? false
+    readonly property int volume: Math.round(100 * (sink?.audio?.volume ?? 0))
+    PwObjectTracker { objects: [root.sink] }
+    function stepVolume(up) {
+        if (sink?.audio) sink.audio.volume = Math.max(0, Math.min(1, sink.audio.volume + (up ? 0.05 : -0.05)))
+    }
+    function toggleMute() { if (sink?.audio) sink.audio.muted = !sink.audio.muted }
+
+    // ---- network ----
+    readonly property var wifi: {
+        for (const d of Networking.devices.values)
+            if (d.type === DeviceType.Wifi)
+                for (const n of d.networks.values) if (n.connected) return n
+        return null
+    }
+    readonly property bool wired: Networking.devices.values.some(d => d.type === DeviceType.Wired && d.connected)
+    readonly property int signalPercent: wired ? 100 : Math.round(100 * (wifi?.signalStrength ?? 0))
+    readonly property string netName: wired ? "Ethernet" : (wifi?.name ?? "Offline")
+    readonly property bool online: wired || wifi !== null
+
+    // ---- battery ----
+    readonly property var bat: UPower.displayDevice
+    readonly property int battery: Math.round(100 * (bat?.percentage ?? 0))
+    readonly property bool batteryKnown: (bat?.ready ?? false) && battery > 0
+    readonly property bool plugged: !UPower.onBattery
+    readonly property string batteryTime: {
+        const s = plugged ? bat?.timeToFull : bat?.timeToEmpty
+        if (!s) return plugged ? "plugged in" : "on battery"
+        return duration(s) + (plugged ? " to full" : " left")
+    }
+    readonly property string batteryInfo: {
+        const real = UPower.devices.values.find(d => d.isLaptopBattery)
+        const parts = [Math.abs(bat?.changeRate ?? 0).toFixed(1) + " W"]
+        if (real?.healthSupported) parts.push("health " + Math.round(real.healthPercentage) + "%")
+        return parts.join(" · ")
+    }
+
+    // ---- media ----
+    readonly property var player: Mpris.players.values.find(p => p.isPlaying) ?? Mpris.players.values[0] ?? null
+
+    // ---- hover details: gathered only while `detail` names them ----
+    property string detail: ""
+    property string uptime: ""
+    property string load: ""
+    property int temp: 0
+    property string ip: ""
+    property real rxRate: 0
+    property real txRate: 0
+    property var lastNet: null
+
+    function duration(sec) {
+        const d = Math.floor(sec / 86400), h = Math.floor(sec / 3600) % 24, m = Math.floor(sec / 60) % 60
+        return d ? d + "d " + h + "h" : h ? h + "h " + m + "m" : m + "m"
+    }
+    function gib(k) { const g = k / 1048576; return g < 100 ? g.toFixed(1) : Math.round(g).toString() }
+    function rate(b) { return b >= 1e6 ? (b / 1e6).toFixed(1) + " MB/s" : Math.round(b / 1e3) + " kB/s" }
+
+    readonly property string netDevice: {
+        const d = Networking.devices.values.find(d => d.connected && d.type === (wired ? DeviceType.Wired : DeviceType.Wifi))
+        return d?.name ?? ""
+    }
+    onDetailChanged: {
+        if (detail === "net") { lastNet = null; rxRate = 0; txRate = 0; ipProc.running = true }
+        if (detail === "mem") memFile.reload()
+        if (detail === "disk") df.running = true
+    }
+    Timer {
+        interval: 1000; repeat: true; triggeredOnStart: true
+        running: root.detail === "cpu" || root.detail === "net"
+        onTriggered: {
+            if (root.detail === "net") netFile.reload()
+            else { uptimeFile.reload(); loadFile.reload(); if (tempFile.path != "") tempFile.reload() }
+        }
+    }
+    FileView {
+        id: netFile
+        path: "/proc/net/dev"
+        onLoaded: {
+            const row = text().split("\n").find(l => l.trim().startsWith(root.netDevice + ":"))
+            if (!row || root.detail !== "net") return
+            const f = row.split(":")[1].trim().split(/\s+/).map(Number)
+            const now = { t: Date.now(), rx: f[0], tx: f[8] }, old = root.lastNet
+            if (old && now.t - old.t > 200) {
+                root.rxRate = 1000 * (now.rx - old.rx) / (now.t - old.t)
+                root.txRate = 1000 * (now.tx - old.tx) / (now.t - old.t)
+            }
+            if (!old || now.t - old.t > 200) root.lastNet = now
+        }
+    }
+    FileView { id: uptimeFile; path: "/proc/uptime"; onLoaded: root.uptime = root.duration(parseFloat(text())) }
+    FileView { id: loadFile; path: "/proc/loadavg"; onLoaded: root.load = text().split(" ")[0] }
+    FileView { id: tempFile; onLoaded: root.temp = Math.round(Number(text()) / 1000) }
+    Process {                           // zone numbers can change between boots
+        running: true
+        command: ["sh", "-c", "for z in /sys/class/thermal/thermal_zone*; do [ \"$(cat $z/type)\" = x86_pkg_temp ] && echo $z/temp && break; done"]
+        stdout: StdioCollector { onStreamFinished: tempFile.path = text.trim() }
+    }
+    Process {
+        id: ipProc
+        command: ["ip", "-4", "-o", "addr", "show", "dev", root.netDevice]
+        stdout: StdioCollector { onStreamFinished: root.ip = text.match(/inet ([\d.]+)/)?.[1] ?? "" }
+    }
+}
