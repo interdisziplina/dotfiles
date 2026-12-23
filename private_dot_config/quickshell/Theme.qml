@@ -130,6 +130,34 @@ Singleton {
         onFileChanged: reload()
         JsonAdapter { id: settings; property string palette: "cubehelix" }
     }
+    // ---- lock screen ----
+    // hyprlock reads its colours from this file (see ~/.config/hypr/hyprlock.conf).
+    // It lies in the state folder, so changing themes does not touch the dotfiles.
+    readonly property string lockColours: {
+        const hex = c => Array.from([c.r, c.g, c.b, c.a], v => Math.round(255 * v).toString(16).padStart(2, "0")).join("")
+        const rgba = (c, a) => "rgba(" + hex(Qt.alpha(c, a ?? 1)) + ")"
+        const stripe = lane => p.spectrum ? [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => rgba(stripeColor(i / 8, lane))).join(" ") + " 0deg"
+                                          : rgba(stripeColor(0, lane))
+        const y = p.lanes ? [7, 0, -7] : [0, 0, 0], b = p.lanes ? [3, 3, 3] : [9, 5, 1]
+        const lines = ["# Written by the bar (Theme.qml) whenever the theme changes",
+            "$ink = " + rgba(ink), "$casing = " + rgba(ink, 0.85), "$text = " + rgba(text), "$soft = " + rgba(text, 0.65),
+            "$stop = " + rgba(stop), "$amber = " + rgba(amber), "$red = " + rgba(red)]
+        for (const i of [0, 1, 2]) lines.push("$stripe" + i + " = " + stripe(i), "$y" + i + " = " + y[i], "$b" + i + " = " + b[i])
+lines.push("$redText = ##" + hex(red).slice(0, 6))      // for text markup; ## is an escaped #
+        const train = p.spectrum ? p.spectrum(0.5) : stop
+        lines.push("$train = " + rgba(train), "$trainText = ##" + hex(train).slice(0, 6))
+        return lines.join("\n") + "\n"
+    }
+    function stripeColor(t, lane) { const c = stripe(t, lane); return typeof c === "string" ? Qt.color(c) : c }
+    onLockColoursChanged: lockFile.setText(lockColours)
+    Component.onCompleted: lockFile.setText(lockColours)
+    FileView {
+        id: lockFile
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/metro-lock.conf"
+        preload: false
+        printErrors: false
+    }
+
     IpcHandler {
         target: "theme"
         function set(name: string): string { return root.set(name) ? name : "unknown, try: " + root.names.join(" ") }
