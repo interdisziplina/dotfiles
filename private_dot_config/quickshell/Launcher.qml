@@ -2,23 +2,50 @@
 // waits at the best match.
 //   Enter, click  start       with Shift or Ctrl  go to the open window instead
 //   arrows, Tab, Ctrl+J/K/N/P  move      Esc  close      Ctrl+U  clear
+// Recently used files and folders are destinations too; "/" lists only them.
+//   Enter, click  open       Right, Ctrl+Enter, right click  change: pick the app
+//   when changing: type to find any app      Ctrl+Enter  use it for this kind from now on
+//                  Esc, Left, Backspace  back
 import QtQuick
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Wayland
-import Quickshell.Widgets
 
 PanelWindow {
     id: win
     property bool open: false
-    property int selected: 0
+    readonly property int selected: list.selected
     readonly property int maxRows: 8
     readonly property int rowHeight: 42
     readonly property int firstRow: 66
     readonly property int trackX: 30
-    readonly property var results: open || visible ? Apps.search(input.text, maxRows) : []
+    readonly property Stops list: changing ? lines : main
+    readonly property var results: list.results
+    readonly property var found: open || visible ? Apps.destinations(mainText, maxRows) : []
+    readonly property var apps: ticket && (open || visible) ? Places.appsFor(ticket, lineText, maxRows) : []
+
+    // ---- changing: which app to open a file or folder with ----
+    property bool changing: false
+    property var ticket: null           // the file or folder; stays until the next one, for the way back
+    property string mainText: ""
+    property string lineText: ""
+    property real leg: changing ? 1 : 0
+    Behavior on leg { enabled: win.open; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+    function change() {
+        const p = main.results[main.selected]
+        if (changing || !p?.place) return
+        ticket = p; lineText = ""; lines.selected = 0
+        changing = true
+        input.text = ""
+    }
+    function back() {
+        const at = main.selected
+        changing = false
+        input.text = mainText
+        main.selected = at
+    }
 
     visible: open || board.shown > 0
     anchors { top: true }
@@ -40,14 +67,21 @@ PanelWindow {
     function toggle() {
         if (open) { open = false; return }
         screen = Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
-        input.text = ""; selected = 0; target = null
+        changing = false; ticket = null; mainText = ""; lineText = ""
+        input.text = ""; main.selected = 0; target = null
+        Places.refresh()
         open = true
         input.forceActiveFocus()
     }
-    function move(d) { if (results.length) selected = (selected + d + results.length) % results.length }
+    function move(d) { if (results.length) list.selected = (selected + d + results.length) % results.length }
     function accept(jump) {
         const e = results[selected]
         if (!e) return
+        if (changing) { Places.open(ticket, e, true, jump); open = false; return }
+        if (e.place) {
+            if (jump) { change(); return }
+            Places.open(e); open = false; return
+        }
         const w = jump ? Apps.windowOf(e) : null
         if (w) target = w; else Apps.start(e)
         open = false
@@ -105,14 +139,17 @@ PanelWindow {
         }
         TextInput {
             id: input
-            x: 58; y: 16; width: parent.width - 80; height: 34
+            x: 58 + (tag.width + 10) * win.leg; y: 16; width: parent.width - 22 - x; height: 34
             verticalAlignment: TextInput.AlignVCenter
             clip: true
             focus: true
             color: Theme.text
             selectionColor: Theme.tint(0.3, Theme.trainA); selectedTextColor: Theme.onTrainAt(0.3)
             font { family: Theme.font; pixelSize: 20; weight: Font.Medium }
-            onTextChanged: win.selected = 0
+            onTextChanged: {
+                if (win.changing) win.lineText = text; else win.mainText = text
+                win.list.selected = 0
+            }
             cursorDelegate: Rectangle {     // steady: a blinking one would keep redrawing
                 width: 2; radius: 1
                 color: Theme.tint(0.1, Theme.lineB)
@@ -121,7 +158,9 @@ PanelWindow {
             Keys.onPressed: ev => {
                 const ctrl = ev.modifiers & Qt.ControlModifier, k = ev.key
                 ev.accepted = true
-                if (k === Qt.Key_Escape) win.open = false
+                if (win.changing && (k === Qt.Key_Escape || (text === "" && (k === Qt.Key_Left || k === Qt.Key_Backspace)))) win.back()
+                else if (k === Qt.Key_Escape) win.open = false
+                else if (k === Qt.Key_Right && !win.changing && !ev.modifiers && cursorPosition === text.length && win.results[win.selected]?.place) win.change()
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter) win.accept(ctrl || (ev.modifiers & Qt.ShiftModifier))
                 else if (k === Qt.Key_Down || k === Qt.Key_Tab || (ctrl && (k === Qt.Key_J || k === Qt.Key_N))) win.move(1)
                 else if (k === Qt.Key_Up || k === Qt.Key_Backtab || (ctrl && (k === Qt.Key_K || k === Qt.Key_P))) win.move(-1)
@@ -131,10 +170,33 @@ PanelWindow {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: input.text === ""
-                text: "Where to?"
+                text: win.changing ? "Open with…" : "Where to?"
                 color: Theme.faint
                 font: input.font
             }
+        }
+        Rectangle {                     // the ticket: what is being opened
+            id: tag
+            visible: opacity > 0; opacity: win.leg
+            x: 58 - 30 * (1 - win.leg); y: 18
+            width: Math.min(230, ticketName.implicitWidth + 46); height: 30; radius: 15
+            color: Theme.platform
+            border { width: 1.5; color: Theme.ring }
+            Text {
+                x: 11; anchors.verticalCenter: parent.verticalCenter
+                text: Places.glyphOf(win.ticket)
+                color: Theme.tint(win.lineT(0), Theme.lineB)
+                font { family: Theme.glyphFont; pixelSize: 17 }
+            }
+            Text {
+                id: ticketName
+                x: 34; anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - 46; elide: Text.ElideMiddle
+                text: win.ticket?.name ?? ""; textFormat: Text.PlainText
+                color: Theme.text
+                font { family: Theme.font; pixelSize: 14; weight: Font.Medium }
+            }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: win.back() }
         }
         Rectangle { x: 58; y: 56; width: parent.width - 80; height: 1; color: Theme.platform }
 
@@ -156,77 +218,25 @@ PanelWindow {
         }
 
         // ---- the stops ----
-        Repeater {
-            model: win.maxRows
-            Item {
-                id: stop
-                required property int index
-                readonly property var entry: win.results[index] ?? null
-                readonly property bool here: win.selected === index
-                readonly property var window: entry ? Apps.windowOf(entry) : null
-                readonly property color fg: here ? Theme.onTrainAt(train.t) : Theme.text
-                visible: entry !== null
-                y: win.firstRow + index * win.rowHeight
-                width: board.width; height: win.rowHeight
-
-                Rectangle {
-                    x: win.trackX - 5; anchors.verticalCenter: parent.verticalCenter
-                    width: 10; height: 10; radius: 5
-                    color: Theme.stop
-                    border { width: 2; color: Theme.ink }
-                }
-                IconImage {
-                    id: icon
-                    x: 54; anchors.verticalCenter: parent.verticalCenter
-                    implicitSize: 24
-                    source: stop.entry ? Sys.iconFor([stop.entry.icon, stop.entry.id]) : ""
-                    asynchronous: true
-                }
-                Text {
-                    id: name
-                    x: 90; anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, 250); elide: Text.ElideRight
-                    text: stop.entry?.name ?? ""; textFormat: Text.PlainText
-                    color: stop.fg
-                    font { family: Theme.font; pixelSize: 15; weight: stop.here ? Font.DemiBold : Font.Medium }
-                }
-                Text {
-                    x: name.x + name.width + 10; anchors.baseline: name.baseline
-                    width: Math.max(0, (platform.visible ? platform.x : stop.width - 26) - x - 10); elide: Text.ElideRight
-                    text: { const g = stop.entry?.genericName ?? ""; return g === stop.entry?.name ? "" : g }
-                    textFormat: Text.PlainText
-                    color: stop.here ? stop.fg : Theme.soft; opacity: stop.here ? 0.75 : 1
-                    font { family: Theme.font; pixelSize: 12 }
-                }
-                Rectangle {             // already open: on which workspace
-                    id: platform
-                    visible: stop.window !== null
-                    anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
-                    width: Math.max(24, label.implicitWidth + 14); height: 22; radius: 11
-                    color: stop.here ? "transparent" : Theme.platform
-                    border { width: 1.5; color: stop.here ? stop.fg : Theme.ring }
-                    Text {
-                        id: label
-                        anchors.centerIn: parent
-                        text: (stop.window?.workspace?.id ?? 0) > 0 ? stop.window.workspace.id : "•"
-                        color: stop.here ? stop.fg : Theme.soft
-                        font { family: Theme.font; pixelSize: 12; weight: Font.Bold }
-                    }
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                    onPositionChanged: win.selected = stop.index    // only real movement, not the list appearing under the pointer
-                    onClicked: m => { win.selected = stop.index; win.accept(m.button === Qt.MiddleButton || (m.modifiers & (Qt.ShiftModifier | Qt.ControlModifier))) }
-                }
-            }
+        // Two lists side by side: destinations, and the apps to go there with.
+        // Changing slides from one to the other.
+        Stops {
+            id: main
+            board: win; results: win.found
+            current: !win.changing
+            opacity: Math.max(0, 1 - 2.5 * win.leg); x: -60 * win.leg
+        }
+        Stops {
+            id: lines
+            board: win; results: win.apps
+            passenger: win.ticket
+            current: win.changing
+            opacity: Math.max(0, (win.leg - 0.4) / 0.6); x: 60 * (1 - win.leg)
         }
         Text {
             visible: win.results.length === 0
             x: 58; y: win.firstRow + 10
-            text: "No service to this destination"
+            text: win.mainText.startsWith("/") && !win.changing ? "Nothing used recently by that name" : "No service to this destination"
             color: Theme.soft
             font { family: Theme.font; pixelSize: 14 }
         }

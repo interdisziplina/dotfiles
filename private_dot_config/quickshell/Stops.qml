@@ -1,0 +1,152 @@
+// The launcher's list of stops: apps, files and folders, or (with a passenger)
+// the apps to open one of those with.
+import QtQuick
+import Quickshell
+import Quickshell.Widgets
+
+Item {
+    id: root
+    required property var board         // the Launcher
+    property var results: []
+    property int selected: 0
+    property bool current: true         // the list in use, not the one sliding away
+    property var passenger: null
+
+    onResultsChanged: if (selected >= results.length) selected = Math.max(0, results.length - 1)
+
+    anchors { top: parent.top; bottom: parent.bottom }
+    width: parent.width
+    visible: opacity > 0
+    clip: opacity < 1                   // the board may be shorter than the list leaving it
+    enabled: current
+
+    Repeater {
+        model: root.board.maxRows
+        Item {
+            id: stop
+            required property int index
+            readonly property var entry: root.results[index] ?? null
+            readonly property bool place: entry?.place ?? false
+            readonly property bool here: root.selected === index
+            readonly property var window: entry && !place && !root.passenger ? Apps.windowOf(entry) : null
+            readonly property var app: place ? Places.usual(entry) : null
+            readonly property color fg: here ? Theme.onTrainAt(root.board.lineT(y + height / 2)) : Theme.text
+            visible: entry !== null
+            y: root.board.firstRow + index * root.board.rowHeight
+            width: root.width; height: root.board.rowHeight
+
+            Rectangle {
+                x: root.board.trackX - 5 - root.x; anchors.verticalCenter: parent.verticalCenter    // stays on the line
+                width: 10; height: 10; radius: 5
+                color: Theme.stop
+                border { width: 2; color: Theme.ink }
+            }
+            IconImage {
+                x: 54; anchors.verticalCenter: parent.verticalCenter
+                implicitSize: 24
+                source: stop.entry && !stop.place ? Sys.iconFor([stop.entry.icon, stop.entry.id]) : ""
+                asynchronous: true
+            }
+            Text {                  // files and folders in the colour of the line
+                visible: stop.place
+                x: 54; width: 24; anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: Text.AlignHCenter
+                text: stop.place ? Places.glyphOf(stop.entry) : ""
+                color: stop.here ? stop.fg : Theme.tint(root.board.lineT(stop.y + stop.height / 2), Theme.lineB)
+                font { family: Theme.glyphFont; pixelSize: 22 }
+            }
+            Text {
+                id: name
+                x: 90; anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, 250); elide: stop.place ? Text.ElideMiddle : Text.ElideRight
+                text: stop.entry?.name ?? ""; textFormat: Text.PlainText
+                color: stop.fg
+                font { family: Theme.font; pixelSize: 15; weight: stop.here ? Font.DemiBold : Font.Medium }
+            }
+            Text {
+                x: name.x + Math.min(name.width, name.contentWidth) + 10; anchors.baseline: name.baseline
+                width: Math.max(0, (platform.visible ? platform.x : change.visible ? change.x : stop.width - 26) - x - 10)
+                elide: stop.place ? Text.ElideMiddle : Text.ElideRight
+                text: {
+                    if (stop.place) return stop.entry.where
+                    let g = stop.entry?.genericName ?? ""
+                    if (root.passenger && stop.entry) {
+                        const twin = root.results.some(e => e !== stop.entry && e.name === stop.entry.name)
+                        if (twin) g = stop.entry.id.split(".").pop()    // Files and Files
+                        if (Places.usual(root.passenger)?.id === stop.entry.id) return twin ? g + ", usual" : "usual"
+                    }
+                    return g === stop.entry?.name ? "" : g
+                }
+                textFormat: Text.PlainText
+                color: stop.here ? stop.fg : Theme.soft; opacity: stop.here ? 0.75 : 1
+                font { family: Theme.font; pixelSize: 12 }
+            }
+            Rectangle {             // already open: on which workspace
+                id: platform
+                visible: stop.window !== null
+                anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
+                width: Math.max(24, label.implicitWidth + 14); height: 22; radius: 11
+                color: stop.here ? "transparent" : Theme.platform
+                border { width: 1.5; color: stop.here ? stop.fg : Theme.ring }
+                Text {
+                    id: label
+                    anchors.centerIn: parent
+                    text: (stop.window?.workspace?.id ?? 0) > 0 ? stop.window.workspace.id : "•"
+                    color: stop.here ? stop.fg : Theme.soft
+                    font { family: Theme.font; pixelSize: 12; weight: Font.Bold }
+                }
+            }
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                onPositionChanged: root.selected = stop.index    // only real movement, not the list appearing under the pointer
+                onClicked: m => {
+                    root.selected = stop.index
+                    if (m.button === Qt.RightButton) { if (stop.place) root.board.change(); return }
+                    root.board.accept(m.button === Qt.MiddleButton || (m.modifiers & (Qt.ShiftModifier | Qt.ControlModifier)))
+                }
+            }
+            Item {                  // the app it would open with; click to change
+                id: change
+                readonly property bool wanted: stop.place && stop.here && stop.app !== null
+                property real shown: wanted ? 1 : 0
+                Behavior on shown { enabled: root.board.open; NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+                visible: stop.place && shown > 0
+                opacity: shown
+                clip: true
+                anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
+                width: (via.width + 36) * shown; height: 24
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 12
+                    color: Qt.alpha(stop.fg, area.containsMouse ? 0.18 : 0)
+                    border { width: 1.5; color: stop.fg }
+                    Behavior on color { ColorAnimation { duration: 120 } }
+                }
+                Text {
+                    id: via
+                    x: 12; anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, 110); elide: Text.ElideRight
+                    text: stop.app?.name ?? ""; textFormat: Text.PlainText
+                    color: stop.fg
+                    font { family: Theme.font; pixelSize: 12; weight: Font.DemiBold }
+                }
+                Text {
+                    x: via.x + via.width + 8; anchors.verticalCenter: parent.verticalCenter
+                    text: "›"
+                    color: stop.fg
+                    font { family: Theme.font; pixelSize: 15; weight: Font.Bold }
+                }
+                MouseArea {
+                    id: area
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { root.selected = stop.index; root.board.change() }
+                }
+            }
+        }
+    }
+}
