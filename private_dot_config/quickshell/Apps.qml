@@ -60,7 +60,8 @@ Singleton {
         if (q.length > 1 && words.some(w => w[0] === q[0])) for (const ch of t) if (ch === q[i]) i++
         return i === q.length ? 25 : 0
     }
-    function search(query, limit) {
+    function search(query, limit) { return ranked(query).slice(0, limit).map(x => x.e) }
+    function ranked(query) {
         const q = plain(query.trim())
         const scored = []
         for (const e of all) {
@@ -76,7 +77,20 @@ Singleton {
         const good = scored.filter(x => x.m > 25)
         if (good.length) scored.splice(0, scored.length, ...good)
         scored.sort((a, b) => b.s - a.s || a.e.name.localeCompare(b.e.name))
-        return scored.slice(0, limit).map(x => x.e)
+        return scored
+    }
+    // Apps and places together. A leading "/" asks for places only. Apps that fit
+    // the name come first, then places; both get a few rows if they have any.
+    function destinations(query, limit) {
+        if (query.startsWith("/")) return Places.search(query).slice(0, limit).map(x => x.e)
+        if (!query.trim()) return search(query, limit)
+        const places = Places.search(query)
+        const apps = ranked(query).filter(x => x.m > 25 || !places.length)
+        const kept = apps.slice(0, Math.max(limit - places.length, limit - 3))
+        const tier = x => x.e.place ? (x.m >= 90 ? 2 : 0) : (x.m >= 60 ? 3 : 1)
+        return kept.concat(places.slice(0, limit - kept.length))
+                   .map((x, i) => ({ e: x.e, t: tier(x), i: i }))
+                   .sort((a, b) => b.t - a.t || a.i - b.i).map(x => x.e)
     }
 
     // ---- running and starting ----
@@ -87,8 +101,8 @@ Singleton {
             return id !== "" && (ids.includes(id) || DesktopEntries.heuristicLookup(t.wayland.appId)?.name === e.name)
         }) ?? null
     }
+    function quote(s) { return "'" + s.replace(/'/g, "'\\''") + "'" }
     function command(e) {
-        const quote = s => "'" + s.replace(/'/g, "'\\''") + "'"
         const cmd = (e.runInTerminal ? ["kitty", "-e"] : []).concat(Array.from(e.command)).map(quote).join(" ")
         return e.workingDirectory ? "cd " + quote(e.workingDirectory) + " && " + cmd : cmd
     }
