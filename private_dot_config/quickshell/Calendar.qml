@@ -9,7 +9,7 @@ PopupWindow {
     readonly property int lead: (first.getDay() + 6) % 7    // weeks start on Monday
     onVisibleChanged: if (visible) offset = 0
 
-    implicitWidth: 300; implicitHeight: 302 + notes.height
+    implicitWidth: 300; implicitHeight: 264 + notes.height
     color: "transparent"
     grabFocus: true
 
@@ -82,34 +82,9 @@ PopupWindow {
                 }
             }
         }
-        Row {                           // colour schemes
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 268
-            spacing: 5
-            Repeater {
-                model: Theme.names
-                Rectangle {
-                    id: swatch
-                    required property string modelData
-                    readonly property var pal: Theme.palettes[modelData]
-                    width: 36; height: 20; radius: 10
-                    color: pal.ink
-                    border { width: Theme.current === modelData ? 2 : 1; color: Theme.current === modelData ? Theme.text : Theme.ring }
-                    Row {
-                        anchors.centerIn: parent
-                        spacing: 2
-                        Repeater {
-                            model: Theme.sample(swatch.modelData)
-                            Rectangle { required property color modelData; width: 6; height: 6; radius: 3; color: modelData }
-                        }
-                    }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Theme.set(swatch.modelData) }
-                }
-            }
-        }
         NoteList {
             id: notes
-            y: 302; width: parent.width
+            y: 264; width: parent.width
         }
     }
 }

@@ -1,6 +1,6 @@
 pragma Singleton
 // Colours and measurements. The palette is chosen in settings.json, from the
-// date's popup, or with:  qs ipc call theme set moss   /   qs ipc call theme next
+// control centre, or with:  qs ipc call theme set moss   /   qs ipc call theme next
 import QtQuick
 import Quickshell
 import Quickshell.Io

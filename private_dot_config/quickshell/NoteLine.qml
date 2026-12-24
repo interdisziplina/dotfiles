@@ -10,21 +10,23 @@ PanelWindow {
     visible: Notes.popups.length > 0
     anchors { top: true; right: true }
     exclusiveZone: 0
-    implicitWidth: 384; implicitHeight: 700
+    implicitWidth: 384; implicitHeight: 1000
     color: "transparent"
     WlrLayershell.namespace: "metro-notes"
     // Urgent ones may cover fullscreen windows, ordinary ones do not.
     WlrLayershell.layer: Notes.critical ? WlrLayer.Overlay : WlrLayer.Top
-    mask: Region { width: win.width; height: line.extent }   // the rest lets clicks through
+    // While the control centre is open here, the cards queue up below it.
+    readonly property real offset: Modes.open && Modes.screen?.name === screen?.name ? Modes.bottom : 0
+    mask: Region { y: win.offset; width: win.width; height: line.extent - win.offset }   // the rest lets clicks through
 
     Item {
         id: line
         anchors.fill: parent
         readonly property int gap: 10
         readonly property var shown: Notes.standing.slice(0, Notes.maxShown)
-        readonly property real extent: shown.reduce((y, e) => y + e.h + gap, gap) + (more.count > 0 ? 30 : 0)
+        readonly property real extent: shown.reduce((y, e) => y + e.h + gap, win.offset + gap) + (more.count > 0 ? 30 : 0)
         function slotOf(e) {
-            let y = gap
+            let y = win.offset + gap
             for (const x of Notes.popups) {
                 if (x === e) break
                 if (!x.leaving) y += x.h + gap
@@ -32,7 +34,7 @@ PanelWindow {
             return y
         }
 
-        Rectangle { x: win.width - 25; width: 4; height: line.gap; color: Notes.lineColor }
+        Rectangle { x: win.width - 25; y: win.offset; width: 4; height: line.gap; color: Notes.lineColor }
         Repeater {
             model: ScriptModel { values: Notes.popups }
             NoteCard {

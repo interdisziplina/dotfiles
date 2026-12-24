@@ -86,9 +86,9 @@ Item {
             color: root.accent
             Text {
                 anchors.centerIn: parent
-                text: root.e.app === "Battery" ? Theme.glyph(0xF0083) : (root.e.app || "?").charAt(0).toUpperCase()
+                text: root.e.glyph || (root.e.app || "?").charAt(0).toUpperCase()
                 color: Theme.ink
-                font { family: root.e.app === "Battery" ? Theme.glyphFont : Theme.font; pixelSize: 16; weight: Font.Bold }
+                font { family: root.e.glyph ? Theme.glyphFont : Theme.font; pixelSize: 16; weight: Font.Bold }
             }
         }
         Column {

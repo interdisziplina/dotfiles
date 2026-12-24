@@ -12,4 +12,5 @@ ShellRoot {
     }
     NoteLine {}
     Launcher {}
+    Centre {}
 }

@@ -12,6 +12,9 @@ QtObject {
     property string icon
     property bool picture: false        // icon is a photo or avatar, not an app icon
     property bool critical: false
+    property bool through: false        // shown even when quiet
+    property string glyph: ""          // instead of an icon, for the bar's own messages
+    property var run: null              // what a click does, for the bar's own messages
     property bool keep: true            // goes to the missed list when it times out
     property real total: 6              // seconds on screen, 0 = until dismissed
     property real left: total

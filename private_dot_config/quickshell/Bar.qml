@@ -215,45 +215,7 @@ PanelWindow {
         anchors.rightMargin: 8
         height: bar.h
 
-        // Gauges and power stops share one fixed space and cross-fade, so
-        // opening the menu moves nothing else and needs no layout work.
-        Item {
-            id: deck
-            width: gauges.width; height: bar.h
-            property bool open: false
-            property real p: open ? 1 : 0
-            Behavior on p { NumberAnimation { duration: 340; easing.type: Easing.InOutCubic } }
-            onOpenChanged: gauges.reset()
-            Timer { running: deck.open; interval: 6000; onTriggered: deck.open = false }
-
-            GaugeRow {
-                id: gauges
-                x: -24 * deck.p
-                opacity: Math.max(0, 1 - 1.8 * deck.p)
-                visible: opacity > 0
-                enabled: !deck.open
-            }
-            Row {
-                x: 24 * (1 - deck.p)
-                opacity: Math.max(0, 1.8 * deck.p - 0.8)
-                visible: opacity > 0
-                enabled: deck.open
-                Repeater {
-                    model: [
-                        { g: 0xF04B2, t: "Suspend", c: "systemctl suspend" },
-                        { g: 0xF0717, t: "Hibernate", c: "systemctl hibernate" },
-                        { g: 0xF0709, t: "Reboot", c: "systemctl reboot" },
-                        { g: 0xF0425, t: "Shut down", c: "systemctl poweroff" }
-                    ]
-                    Gauge {
-                        required property var modelData
-                        cell: deck.width / 4; value: 100; line: Theme.amber
-                        glyph: modelData.g; label: modelData.t
-                        onClicked: { deck.open = false; Sys.launch(modelData.c) }
-                    }
-                }
-            }
-        }
+        GaugeRow {}
 
         Item {                          // tray
             visible: SystemTray.items.values.length > 0
@@ -293,6 +255,9 @@ PanelWindow {
             Row {
                 id: dateRow
                 x: 10; y: 10; spacing: 8
+                // Pointing at the terminus: what is running there, in the same place
+                opacity: terminus.telling ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: 200 } }
                 Text {
                     text: Qt.formatDateTime(clock.date, "yyyy-MM-dd")
                     color: Theme.soft
@@ -304,6 +269,16 @@ PanelWindow {
                     Behavior on color { ColorAnimation { duration: 200 } }
                     font { family: Theme.font; pixelSize: 12; features: { "tnum": 1 } }
                 }
+            }
+            Text {
+                anchors.horizontalCenter: dateRow.horizontalCenter
+                y: 10
+                text: Modes.summary
+                color: Theme.text
+                opacity: terminus.telling ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: 200 } }
+                font { family: Theme.font; pixelSize: 12; weight: Font.Medium; features: { "tnum": 1 } }
             }
             Rectangle {                 // something was missed
                 x: dateRow.x + dateRow.width + 1; y: 8
@@ -321,35 +296,10 @@ PanelWindow {
             }
         }
 
-        Item {                          // terminus: opens the power stops
-            width: 34; height: bar.h
-            Rectangle {                 // where the notification line leaves
-                x: parent.width - 17; y: 38; width: 4; height: 10
-                visible: Notes.popups.length > 0 && Notes.screen?.name === bar.screen.name
-                color: Notes.lineColor
-            }
-            Rectangle {
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                width: 30; height: 30; radius: 15
-                color: Theme.platform
-                border { width: 1.5; color: deck.open ? Theme.amber : Theme.ring }
-                Behavior on border.color { ColorAnimation { duration: 300 } }
-                Text {
-                    anchors.centerIn: parent
-                    text: Theme.glyph(0xF0425)
-                    color: Theme.soft
-                    opacity: 1 - deck.p; rotation: 90 * deck.p
-                    font { family: Theme.glyphFont; pixelSize: 16 }
-                }
-                Text {
-                    anchors.centerIn: parent
-                    text: Theme.glyph(0xF0156)
-                    color: Theme.amber
-                    opacity: deck.p; rotation: 90 * (deck.p - 1)
-                    font { family: Theme.glyphFont; pixelSize: 16 }
-                }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: deck.open = !deck.open }
-            }
+        Terminus {
+            id: terminus
+            screen: bar.screen
+            t: 0.97
         }
     }
     Calendar {
