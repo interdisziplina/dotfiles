@@ -191,10 +191,11 @@ PanelWindow {
                         label: "Record"
                         detail: on ? "Recording · " + Recorder.length + " · click to stop" : "Record the screen"
                         on: Recorder.active
-                        onToggled: if (on) Recorder.stop(); else Recorder.start(false)
+                        onToggled: if (on) Recorder.stop(); else Recorder.start("screen")
                         choices: on ? [] : [
-                            { t: "Screen", on: false, f: () => Recorder.start(false) },
-                            { t: "Area", on: false, f: () => Recorder.start(true) },
+                            { t: "Screen", on: false, f: () => Recorder.start("screen") },
+                            { t: "Area", on: false, f: () => Recorder.start("area") },
+                            { t: "Window", on: false, f: () => Recorder.start("window") },
                             { t: "+ Sound", on: Recorder.sound === "system", f: () => { Recorder.sound = Recorder.sound === "system" ? "" : "system" } },
                             { t: "+ Mic", on: Recorder.sound === "mic", f: () => { Recorder.sound = Recorder.sound === "mic" ? "" : "mic" } }
                         ]
