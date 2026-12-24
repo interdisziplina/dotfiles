@@ -43,6 +43,14 @@ hl.config({
 	},
 })
 
+-- eDP-1 advertises HDR, but its driver output can't do it: auto-switching for
+-- fullscreen HDR apps (e.g. Obsidian) gives washed-out grey colours.
+hl.config({
+	render = {
+		cm_auto_hdr = 0,
+	},
+})
+
 ------------------
 ---- MONITORS ----
 ------------------
