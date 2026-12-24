@@ -4,6 +4,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Bluetooth
 import Quickshell.Hyprland
 import Quickshell.Networking
 import Quickshell.Services.Mpris
@@ -25,6 +26,8 @@ Singleton {
     function focusWindow(t) {
         if (t?.address) Hyprland.dispatch('hl.dsp.focus({ window = "address:0x' + t.address.replace(/^0x/, "") + '" })')
     }
+
+    function focusedScreen() { return Hyprland.focusedMonitor?.name ?? "" }
 
     // First of these names (icon, path, app id, app name) that leads to an icon
     function iconFor(names) {
@@ -108,11 +111,31 @@ Singleton {
         Quickshell.execDetached(["brightnessctl", "-q", "set", up ? "+5%" : "5%-", "-n", "1%"])
     }
 
+    // While dragging: one brightnessctl at a time, always ending on the last value
+    property int wantedBrightness: -1
+    function setBrightness(percent) {
+        wantedBrightness = Math.max(1, Math.min(100, Math.round(percent)))
+        if (!brightSet.running) brightSet.start()
+    }
+    Process {
+        id: brightSet
+        function start() {
+            command = ["brightnessctl", "-q", "set", root.wantedBrightness + "%"]
+            root.wantedBrightness = -1
+            running = true
+        }
+        onExited: if (root.wantedBrightness > 0) start()
+    }
+
     // ---- audio ----
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property bool muted: sink?.audio?.muted ?? false
     readonly property int volume: Math.round(100 * (sink?.audio?.volume ?? 0))
-    PwObjectTracker { objects: [root.sink] }
+    readonly property var mic: Pipewire.defaultAudioSource
+    readonly property bool micMuted: mic?.audio?.muted ?? false
+    PwObjectTracker { objects: [root.sink, root.mic] }
+    function setVolume(v) { if (sink?.audio) sink.audio.volume = v }
+    function toggleMic() { if (mic?.audio) mic.audio.muted = !mic.audio.muted }
     function stepVolume(up) {
         if (sink?.audio) sink.audio.volume = Math.max(0, Math.min(1, sink.audio.volume + (up ? 0.05 : -0.05)))
     }
@@ -129,6 +152,15 @@ Singleton {
     readonly property int signalPercent: wired ? 100 : Math.round(100 * (wifi?.signalStrength ?? 0))
     readonly property string netName: wired ? "Ethernet" : (wifi?.name ?? "Offline")
     readonly property bool online: wired || wifi !== null
+
+    // ---- bluetooth ----
+    readonly property var bluetooth: Bluetooth.defaultAdapter
+    readonly property string bluetoothInfo: {
+        if (!bluetooth) return "No adapter"
+        if (!bluetooth.enabled) return "Off"
+        const names = Bluetooth.devices.values.filter(d => d.connected).map(d => d.name + (d.batteryAvailable ? " " + Math.round(100 * d.battery) + "%" : ""))
+        return names.length ? names.join(", ") : "Nothing connected"
+    }
 
     // ---- battery ----
     readonly property var bat: UPower.displayDevice

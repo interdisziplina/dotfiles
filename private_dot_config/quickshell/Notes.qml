@@ -15,7 +15,7 @@ Singleton {
     property var missed: []
     property bool dnd: false
     readonly property var standing: popups.filter(e => !e.leaving)
-    readonly property bool critical: standing.some(e => e.critical)
+    readonly property bool critical: standing.some(e => e.critical || e.through)   // may cover fullscreen windows
     property var screen: null
     readonly property color lineColor: standing[0]?.critical ? Theme.red : Theme.tint(0.97, Theme.lineB)
 
@@ -39,13 +39,19 @@ Singleton {
     function show(e) {
         missed = missed.filter(x => x !== e)
         if (popups.includes(e)) { e.leaving = false; return }
-        if (dnd && !e.critical) return miss(e)
+        if (dnd && !e.critical && !e.through) return miss(e)
         if (standing.length === 0)
             screen = Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
         e.leaving = false; e.left = e.total
         // urgent ones stay on top, so they never end up behind "+n more"
         const urgent = popups.filter(x => x.critical), rest = popups.filter(x => !x.critical)
         popups = e.critical ? [e].concat(urgent, rest) : urgent.concat([e], rest)
+    }
+    // The bar's own messages: they stay until dismissed
+    function post(props) {
+        const e = entry.createObject(root, Object.assign({ total: 0, keep: false, through: true }, props))
+        show(e)
+        return e
     }
     function miss(e) {
         if (!e.keep || !e.n) return discard(e)
@@ -95,6 +101,7 @@ Singleton {
 
     // Click: the app's own default action, and bring its window forward.
     function open(e) {
+        if (e.run) e.run()
         if (e.n) {
             const ids = [e.n.desktopEntry, e.n.appName].filter(Boolean).map(s => s.toLowerCase())
             const win = Hyprland.toplevels.values.find(t => {
@@ -128,7 +135,7 @@ Singleton {
         if (batteryEntry && batteryLevel !== lastLevel) { leave(batteryEntry, false); batteryEntry = null }
         if (batteryLevel > lastLevel) {
             batteryEntry = entry.createObject(root, {
-                app: "Battery", critical: true, total: 0, keep: false,
+                app: "Battery", glyph: Theme.glyph(0xF0083), critical: true, total: 0, keep: false,
                 summary: batteryLevel === 2 ? "Battery nearly empty: " + Sys.battery + "%" : "Battery low: " + Sys.battery + "%",
                 body: batteryLevel === 2 ? "Plug in now, or save your work." : "Time to look for a charger."
             })
