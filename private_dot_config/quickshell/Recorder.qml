@@ -21,10 +21,12 @@ Singleton {
     readonly property string length: { clock.date; return active ? Math.floor((Date.now() - began) / 60000) + " min" : "" }
 
     // The panel folds away first, so that it is not in the picture.
-    function start(area) {
-        if (active || wait.running || slurp.running) return
+    // what: "screen", "area" (drag a rectangle) or "window" (click one)
+    function start(what) {
+        if (active) return
+        slurp.running = false           // a selection still pending gives way
         output = (Modes.screen ?? Quickshell.screens[0]).name
-        wait.area = area
+        wait.what = what
         Modes.open = false
         wait.restart()
     }
@@ -35,15 +37,28 @@ Singleton {
     }
     Timer {
         id: wait
-        property bool area: false
+        property string what
         interval: 400
-        onTriggered: if (area) slurp.running = true; else { root.region = ""; root.begin() }
+        onTriggered: {
+            if (what === "screen") { root.region = ""; root.begin(); return }
+            slurp.command = what === "window" ? slurp.windows : slurp.free
+            slurp.running = true
+        }
     }
     Process {                           // Esc cancels: nothing happens
         id: slurp
-        command: ["slurp"]
+        // slurp first reads rectangles from its input until that ends, so end it at once
+        readonly property var free: ["sh", "-c", "exec slurp < /dev/null"]
+        // For windows those rectangles are the only choice. 3 = there are none.
+        readonly property var windows: ["sh", "-c", 'boxes=$( { hyprctl -j monitors; hyprctl -j clients; } | jq -rsf "$1" ); [ -n "$boxes" ] || exit 3; exec slurp -r <<END\n$boxes\nEND',
+                                        "sh", Quickshell.shellDir + "/windows.jq"]
         stdout: StdioCollector { id: picked }
-        onExited: code => { if (code === 0 && picked.text.trim()) { root.region = picked.text.trim(); root.begin() } }
+        onExited: code => {
+            if (code === 3) Notes.post({ app: "Recording", glyph: Theme.glyph(0xF044A), total: 5, summary: "No window to record", body: "There is none on this workspace." })
+            if (code !== 0 || !picked.text.trim()) return
+            root.region = picked.text.trim()
+            root.begin()
+        }
     }
     function begin() {
         const dir = (Quickshell.env("XDG_VIDEOS_DIR") || Quickshell.env("HOME") + "/Videos") + "/Recordings"
