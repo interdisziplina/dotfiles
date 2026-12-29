@@ -61,13 +61,16 @@ Singleton {
         return i === q.length ? 25 : 0
     }
     function search(query, limit) { return ranked(query).slice(0, limit).map(x => x.e) }
-    function ranked(query) {
+    // extra: apps to search as well, though menus hide them; these also go by their id
+    function ranked(query, extra) {
         const q = plain(query.trim())
         const scored = []
-        for (const e of all) {
+        const more = extra ?? []
+        for (const e of more.concat(all.filter(e => !more.some(m => m.id === e.id || (m.name === e.name && m.icon === e.icon))))) {
             let s = 30
             if (q) {
                 s = Math.max(match(q, e.name), 0.6 * match(q, e.genericName),
+                             more.includes(e) ? 0.9 * match(q, e.id.split(".").pop()) : 0,
                              ...(e.keywords ?? []).map(k => match(q, k) >= 75 ? 40 : 0))
                 if (s === 0) continue
             }

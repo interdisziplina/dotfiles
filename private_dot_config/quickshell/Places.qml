@@ -92,7 +92,6 @@ Singleton {
     // The usual one, then those picked before, those made for it, and a few that take anything
     function appsFor(p, query, limit) {
         if (!p) return []
-        if (query.trim()) return Apps.search(query, limit)
         const picks = saved.picks[p.mime] ?? {}, first = usual(p), seen = {}, out = []
         const handy = p.folder ? [browser, "kitty", "code", "code-oss", "codium"] : [browser, "code", "code-oss", "codium", "org.neovim.nvim"]
         const before = Object.keys(picks).sort((a, b) => picks[b] - picks[a])
@@ -102,6 +101,8 @@ Singleton {
             seen[same] = true
             out.push(e)
         }
+        // Viewers like feh are hidden from menus, but not here
+        if (query.trim()) return Apps.ranked(query, out).slice(0, limit).map(x => x.e)
         // The takers of anything stay in view even when many apps know the type
         const extra = out.slice(limit).filter(e => handy.some(h => app(h)?.id === e.id))
         return out.slice(0, limit - extra.length).concat(extra)
