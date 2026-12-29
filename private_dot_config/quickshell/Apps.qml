@@ -86,6 +86,7 @@ Singleton {
     // the name come first, then places; both get a few rows if they have any.
     function destinations(query, limit) {
         if (query.startsWith("/")) return Places.search(query).slice(0, limit).map(x => x.e)
+        if (query.startsWith("'")) return Clips.search(query.slice(1), limit + 2)
         if (!query.trim()) return search(query, limit)
         if (Calc.entry) limit--
         const places = Places.search(query)

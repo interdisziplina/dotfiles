@@ -2,6 +2,8 @@
 // waits at the best match.
 //   Enter, click  start       with Shift or Ctrl  go to the open window instead
 //   arrows, Tab, Ctrl+J/K/N/P  move      Esc  close      Ctrl+U  clear
+// ' lists what was copied (see Clips.qml):
+//   Enter  copy it again       Delete  forget it
 // Sums and conversions are answered in the first stop (see Calc.qml):
 //   Enter  copy the answer       Right  carry on with it
 // Recently used files and folders are destinations too; "/" lists only them.
@@ -80,16 +82,22 @@ PanelWindow {
         Calc.carried = ""
         greeting = Lines.pick("where")
         Modes.open = false
-        tries = 0
+        tries = 0; pointer = null
         open = true
         input.forceActiveFocus()
     }
-    function move(d) { if (results.length) list.selected = (selected + d + results.length) % results.length }
+    Binding { target: Clips; property: "shown"; value: (win.open || win.visible) && win.mainText.startsWith("'") }
+    function move(d) {
+        const next = results[selected + d]
+        if (results[selected]?.clip && !next?.clip && Clips.scroll(d)) return   // the list moves, the train stays
+        if (results.length) list.selected = (selected + d + results.length) % results.length
+        if (results[selected]?.id !== "clear") Clips.sure = false
+    }
     function accept(jump) {
         const e = results[selected]
         if (!e) return
         if (changing) { Places.open(ticket, e, true, jump); open = false; return }
-        if (e.action) { e.run(); open = false; return }
+        if (e.action) { const stay = e.stay; e.run(); if (!stay) open = false; return }
         if (e.place) {
             if (jump) { change(); return }
             Places.open(e); open = false; return
@@ -100,6 +108,7 @@ PanelWindow {
     }
     // Jump once the launcher is gone; until then it holds the keyboard focus.
     property var target: null
+    property var pointer: null          // where the mouse was last seen
     onVisibleChanged: if (!visible && target) { Sys.focusWindow(target); target = null }
 
     IpcHandler { target: "launcher"; function toggle(): void { win.toggle() } }
@@ -193,6 +202,7 @@ PanelWindow {
             onTextChanged: {
                 if (win.changing) win.lineText = text; else { Calc.ask(text); win.mainText = text }
                 win.list.selected = 0
+                Clips.from = 0
             }
             cursorDelegate: Rectangle {     // steady: a blinking one would keep redrawing
                 width: 2; radius: 1
@@ -206,6 +216,7 @@ PanelWindow {
                 else if (k === Qt.Key_Escape) win.open = false
                 else if (k === Qt.Key_Right && !win.changing && !ev.modifiers && cursorPosition === text.length && win.results[win.selected]?.place) win.change()
                 else if (k === Qt.Key_Right && !win.changing && !ev.modifiers && cursorPosition === text.length && win.results[win.selected]?.sum) { if (!Calc.pending) text = Calc.carry() }
+                else if (k === Qt.Key_Delete && cursorPosition === text.length && win.results[win.selected]?.clip) Clips.remove(win.results[win.selected])
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter) win.accept(ctrl || (ev.modifiers & Qt.ShiftModifier))
                 else if (k === Qt.Key_Down || k === Qt.Key_Tab || (ctrl && (k === Qt.Key_J || k === Qt.Key_N))) win.move(1)
                 else if (k === Qt.Key_Up || k === Qt.Key_Backtab || (ctrl && (k === Qt.Key_K || k === Qt.Key_P))) win.move(-1)
@@ -263,12 +274,21 @@ PanelWindow {
             }
         }
 
+        WheelHandler {
+            enabled: Clips.shown
+            property real acc: 0        // touchpads send many small deltas
+            onWheel: ev => {
+                acc += ev.angleDelta.y
+                while (Math.abs(acc) >= 60) { Clips.scroll(acc > 0 ? -1 : 1); acc -= acc > 0 ? 60 : -60 }
+            }
+        }
+
         // ---- the stops ----
         // Two lists side by side: destinations, and the apps to go there with.
         // Changing slides from one to the other.
         Stops {
             id: main
-            board: win; results: win.found
+            board: win; results: win.found; rows: win.lineRows     // copies need the two more
             current: !win.changing
             opacity: Math.max(0, 1 - 2.5 * win.leg); x: -60 * win.leg
         }

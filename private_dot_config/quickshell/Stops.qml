@@ -49,8 +49,24 @@ Item {
                 source: stop.entry && !stop.drawn ? Sys.iconFor([stop.entry.icon, stop.entry.id]) : ""
                 asynchronous: true
             }
+            ClippingRectangle {     // a copied picture
+                id: photo
+                readonly property string file: stop.entry?.picture ? Clips.thumbs[stop.entry.id] ?? "" : ""
+                visible: file !== "" && picture.status === Image.Ready
+                x: 50; anchors.verticalCenter: parent.verticalCenter
+                width: 32; height: 28; radius: 6
+                color: "transparent"
+                Image {
+                    id: picture
+                    anchors.fill: parent
+                    source: photo.file
+                    sourceSize.height: 112
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true; cache: false
+                }
+            }
             Text {                  // files and folders in the colour of the line
-                visible: stop.drawn
+                visible: stop.drawn && !photo.visible
                 x: 54; width: 24; anchors.verticalCenter: parent.verticalCenter
                 horizontalAlignment: Text.AlignHCenter
                 text: stop.place ? Places.glyphOf(stop.entry) : stop.entry?.glyph ?? ""
@@ -60,7 +76,7 @@ Item {
             Text {
                 id: name
                 x: 90; anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, 250); elide: stop.place ? Text.ElideMiddle : Text.ElideRight
+                width: Math.min(implicitWidth, stop.entry?.clip ? (stop.entry.genericName ? 250 : stop.width - x - 30) : 250); elide: stop.place ? Text.ElideMiddle : Text.ElideRight
                 text: stop.entry?.name ?? ""; textFormat: Text.PlainText
                 color: stop.fg
                 font { family: Theme.font; pixelSize: 15; weight: stop.here ? Font.DemiBold : Font.Medium }
@@ -104,7 +120,11 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-                onPositionChanged: root.selected = stop.index    // only real movement, not the list appearing under the pointer
+                onPositionChanged: m => {       // only real movement, not the list changing under the pointer
+                    const p = mapToItem(null, m.x, m.y), old = root.board.pointer
+                    root.board.pointer = p
+                    if (old && (Math.abs(old.x - p.x) > 0.5 || Math.abs(old.y - p.y) > 0.5)) root.selected = stop.index
+                }
                 onClicked: m => {
                     root.selected = stop.index
                     if (m.button === Qt.RightButton) { if (stop.place) root.board.change(); return }
