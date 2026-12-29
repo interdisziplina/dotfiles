@@ -8,6 +8,7 @@ Item {
     id: root
     required property var board         // the Launcher
     property var results: []
+    property int rows: board.maxRows
     property int selected: 0
     property bool current: true         // the list in use, not the one sliding away
     property var passenger: null
@@ -21,14 +22,15 @@ Item {
     enabled: current
 
     Repeater {
-        model: root.board.maxRows
+        model: root.rows
         Item {
             id: stop
             required property int index
             readonly property var entry: root.results[index] ?? null
             readonly property bool place: entry?.place ?? false
+            readonly property bool drawn: place || (entry?.action ?? false)    // a glyph, no icon
             readonly property bool here: root.selected === index
-            readonly property var window: entry && !place && !root.passenger ? Apps.windowOf(entry) : null
+            readonly property var window: entry && !drawn && !root.passenger ? Apps.windowOf(entry) : null
             readonly property var app: place ? Places.usual(entry) : null
             readonly property color fg: here ? Theme.onTrainAt(root.board.lineT(y + height / 2)) : Theme.text
             visible: entry !== null
@@ -44,14 +46,14 @@ Item {
             IconImage {
                 x: 54; anchors.verticalCenter: parent.verticalCenter
                 implicitSize: 24
-                source: stop.entry && !stop.place ? Sys.iconFor([stop.entry.icon, stop.entry.id]) : ""
+                source: stop.entry && !stop.drawn ? Sys.iconFor([stop.entry.icon, stop.entry.id]) : ""
                 asynchronous: true
             }
             Text {                  // files and folders in the colour of the line
-                visible: stop.place
+                visible: stop.drawn
                 x: 54; width: 24; anchors.verticalCenter: parent.verticalCenter
                 horizontalAlignment: Text.AlignHCenter
-                text: stop.place ? Places.glyphOf(stop.entry) : ""
+                text: stop.place ? Places.glyphOf(stop.entry) : stop.entry?.glyph ?? ""
                 color: stop.here ? stop.fg : Theme.tint(root.board.lineT(stop.y + stop.height / 2), Theme.lineB)
                 font { family: Theme.glyphFont; pixelSize: 22 }
             }
@@ -72,6 +74,7 @@ Item {
                     let g = stop.entry?.genericName ?? ""
                     if (root.passenger && stop.entry) {
                         const twin = root.results.some(e => e !== stop.entry && e.name === stop.entry.name)
+                        if (stop.entry.action) return g
                         if (twin) g = stop.entry.id.split(".").pop()    // Files and Files
                         if (Places.usual(root.passenger)?.id === stop.entry.id) return twin ? g + ", usual" : "usual"
                     }

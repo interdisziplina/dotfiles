@@ -2,9 +2,12 @@
 // waits at the best match.
 //   Enter, click  start       with Shift or Ctrl  go to the open window instead
 //   arrows, Tab, Ctrl+J/K/N/P  move      Esc  close      Ctrl+U  clear
+// Sums and conversions are answered in the first stop (see Calc.qml):
+//   Enter  copy the answer       Right  carry on with it
 // Recently used files and folders are destinations too; "/" lists only them.
 //   Enter, click  open       Right, Ctrl+Enter, right click  change: pick the app
 //   when changing: type to find any app      Ctrl+Enter  use it for this kind from now on
+//                  the last stops are not apps: show in folder, copy, terminal
 //                  Esc, Left, Backspace  back
 import QtQuick
 import QtQuick.Shapes
@@ -18,13 +21,14 @@ PanelWindow {
     property bool open: false
     readonly property int selected: list.selected
     readonly property int maxRows: 8
+    readonly property int lineRows: 10      // when changing: apps, then what else to do
     readonly property int rowHeight: 42
     readonly property int firstRow: 66
     readonly property int trackX: 30
     readonly property Stops list: changing ? lines : main
     readonly property var results: list.results
     readonly property var found: open || visible ? Apps.destinations(mainText, maxRows) : []
-    readonly property var apps: ticket && (open || visible) ? Places.appsFor(ticket, lineText, maxRows) : []
+    readonly property var apps: ticket && (open || visible) ? Places.appsFor(ticket, lineText, lineRows) : []
 
     // ---- changing: which app to open a file or folder with ----
     property bool changing: false
@@ -53,7 +57,7 @@ PanelWindow {
     visible: open || board.shown > 0
     anchors { top: true }
     exclusionMode: ExclusionMode.Ignore     // reaches up over the bar, to join its track
-    implicitWidth: 520; implicitHeight: Theme.barHeight + firstRow + maxRows * rowHeight + 24
+    implicitWidth: 520; implicitHeight: Theme.barHeight + firstRow + lineRows * rowHeight + 24
     color: "transparent"
     WlrLayershell.namespace: "metro-launcher"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -64,7 +68,7 @@ PanelWindow {
     readonly property var bar: Sys.bars[screen?.name] ?? null
     readonly property real barX: bar ? (bar.width - width) / 2 + trackX : 0     // our line, seen from the bar
     readonly property real t0: bar ? barX / bar.width : 0.3                     // the bar's colour there
-    readonly property real fullEnd: firstRow + (maxRows - 0.5) * rowHeight
+    readonly property real fullEnd: firstRow + (lineRows - 0.5) * rowHeight
     function lineT(y) { return t0 + (0.97 - t0) * Math.max(0, Math.min(1, y / fullEnd)) }   // colour further down
 
     function toggle() {
@@ -73,7 +77,10 @@ PanelWindow {
         changing = false; ticket = null; mainText = ""; lineText = ""
         input.text = ""; main.selected = 0; target = null
         Places.refresh()
+        Calc.carried = ""
         greeting = Lines.pick("where")
+        Modes.open = false
+        tries = 0
         open = true
         input.forceActiveFocus()
     }
@@ -82,6 +89,7 @@ PanelWindow {
         const e = results[selected]
         if (!e) return
         if (changing) { Places.open(ticket, e, true, jump); open = false; return }
+        if (e.action) { e.run(); open = false; return }
         if (e.place) {
             if (jump) { change(); return }
             Places.open(e); open = false; return
@@ -95,7 +103,38 @@ PanelWindow {
     onVisibleChanged: if (!visible && target) { Sys.focusWindow(target); target = null }
 
     IpcHandler { target: "launcher"; function toggle(): void { win.toggle() } }
-    HyprlandFocusGrab { active: win.open; windows: [win]; onCleared: win.open = false }
+
+    // ---- open means typing goes here ----
+    // A click elsewhere closes the launcher. Whatever else takes the keyboard (say,
+    // the control centre on its way out) has to give it back, or the launcher closes.
+    property bool armed: true
+    property real armedAt: 0
+    property int tries: 0
+    property real centreLeft: 0
+    HyprlandFocusGrab {
+        active: win.open && win.armed
+        windows: [win]
+        onActiveChanged: if (active) win.armedAt = Date.now()
+        onCleared: {
+            // Not a click: just after the start it is about the grab before this one,
+            // and the control centre ends every grab when its surface goes.
+            if (Date.now() - win.armedAt < 200 || Date.now() - win.centreLeft < 900) win.retake()
+            else win.open = false
+        }
+    }
+    function retake() {
+        if (!open || rearm.running) return
+        if (++tries > 4) { open = false; return }
+        armed = false
+        rearm.start()
+    }
+    Timer { id: rearm; interval: 40; onTriggered: win.armed = true }
+    Timer {
+        running: win.open && !input.activeFocus
+        interval: 150; repeat: true
+        onTriggered: win.retake()
+    }
+    Connections { target: Modes; function onOpenChanged() { if (Modes.open) win.open = false; else win.centreLeft = Date.now() } }
 
     Item {
         id: board
@@ -150,8 +189,9 @@ PanelWindow {
             color: Theme.text
             selectionColor: Theme.tint(0.3, Theme.trainA); selectedTextColor: Theme.onTrainAt(0.3)
             font { family: Theme.font; pixelSize: 20; weight: Font.Medium }
+            onActiveFocusChanged: if (activeFocus) win.tries = 0
             onTextChanged: {
-                if (win.changing) win.lineText = text; else win.mainText = text
+                if (win.changing) win.lineText = text; else { Calc.ask(text); win.mainText = text }
                 win.list.selected = 0
             }
             cursorDelegate: Rectangle {     // steady: a blinking one would keep redrawing
@@ -165,6 +205,7 @@ PanelWindow {
                 if (win.changing && (k === Qt.Key_Escape || (text === "" && (k === Qt.Key_Left || k === Qt.Key_Backspace)))) win.back()
                 else if (k === Qt.Key_Escape) win.open = false
                 else if (k === Qt.Key_Right && !win.changing && !ev.modifiers && cursorPosition === text.length && win.results[win.selected]?.place) win.change()
+                else if (k === Qt.Key_Right && !win.changing && !ev.modifiers && cursorPosition === text.length && win.results[win.selected]?.sum) { if (!Calc.pending) text = Calc.carry() }
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter) win.accept(ctrl || (ev.modifiers & Qt.ShiftModifier))
                 else if (k === Qt.Key_Down || k === Qt.Key_Tab || (ctrl && (k === Qt.Key_J || k === Qt.Key_N))) win.move(1)
                 else if (k === Qt.Key_Up || k === Qt.Key_Backtab || (ctrl && (k === Qt.Key_K || k === Qt.Key_P))) win.move(-1)
@@ -233,7 +274,7 @@ PanelWindow {
         }
         Stops {
             id: lines
-            board: win; results: win.apps
+            board: win; results: win.apps; rows: win.lineRows
             passenger: win.ticket
             current: win.changing
             opacity: Math.max(0, (win.leg - 0.4) / 0.6); x: 60 * (1 - win.leg)

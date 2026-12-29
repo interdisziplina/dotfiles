@@ -70,7 +70,7 @@ Singleton {
             let s = 30
             if (q) {
                 s = Math.max(match(q, e.name), 0.6 * match(q, e.genericName),
-                             more.includes(e) ? 0.9 * match(q, e.id.split(".").pop()) : 0,
+                             e.action && q === e.id ? 150 : more.includes(e) ? 0.9 * match(q, e.id.split(".").pop()) : 0,
                              ...(e.keywords ?? []).map(k => match(q, k) >= 75 ? 40 : 0))
                 if (s === 0) continue
             }
@@ -87,13 +87,15 @@ Singleton {
     function destinations(query, limit) {
         if (query.startsWith("/")) return Places.search(query).slice(0, limit).map(x => x.e)
         if (!query.trim()) return search(query, limit)
+        if (Calc.entry) limit--
         const places = Places.search(query)
         const apps = ranked(query).filter(x => x.m > 25 || !places.length)
         const kept = apps.slice(0, Math.max(limit - places.length, limit - 3))
         const tier = x => x.e.place ? (x.m >= 90 ? 2 : 0) : (x.m >= 60 ? 3 : 1)
-        return kept.concat(places.slice(0, limit - kept.length))
+        const rest = kept.concat(places.slice(0, limit - kept.length))
                    .map((x, i) => ({ e: x.e, t: tier(x), i: i }))
                    .sort((a, b) => b.t - a.t || a.i - b.i).map(x => x.e)
+        return Calc.entry ? [Calc.entry].concat(rest) : rest
     }
 
     // ---- running and starting ----

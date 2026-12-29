@@ -102,17 +102,47 @@ Singleton {
             out.push(e)
         }
         // Viewers like feh are hidden from menus, but not here
-        if (query.trim()) return Apps.ranked(query, out).slice(0, limit).map(x => x.e)
+        const acts = actionsFor(p)
+        if (query.trim()) return Apps.ranked(query, out.concat(acts)).slice(0, limit).map(x => x.e)
         // The takers of anything stay in view even when many apps know the type
-        const extra = out.slice(limit).filter(e => handy.some(h => app(h)?.id === e.id))
-        return out.slice(0, limit - extra.length).concat(extra)
+        const room = limit - acts.length
+        const extra = out.slice(room).filter(e => handy.some(h => app(h)?.id === e.id))
+        return out.slice(0, room - extra.length).concat(extra, acts)
     }
+
+    // ---- other things to do with it, listed after the apps ----
+    function actionsFor(p) {
+        const quote = Apps.quote, folder = p.path.replace(/\/[^\/]*$/, "") || "/"
+        const act = (id, glyph, name, detail, keywords, run) =>
+            ({ action: true, id: id, glyph: Theme.glyph(glyph), name: name, genericName: detail, keywords: keywords, run: run })
+        const copied = what => Notes.post({ app: "Launcher", glyph: Theme.glyph(0xF014C), summary: what + " copied", body: p.name.replace(/&/g, "&amp;").replace(/</g, "&lt;"), total: 3, through: false })
+        const out = [
+            act("show", 0xF0770, "Show in folder", p.where, ["reveal", "directory", "locate"], () => Sys.launch(showCommand(p))),
+            act("path", 0xF0337, "Copy path", "as text", ["clipboard", "location"], () => {
+                Sys.launch("wl-copy -- " + quote(p.path)); copied("Path")
+            }),
+            act("copy", 0xF018F, p.folder ? "Copy folder" : "Copy file", "to paste elsewhere", ["clipboard"], () => {
+                Sys.launch("printf '%s\\r\\n' " + quote(uriOf(p)) + " | wl-copy --type text/uri-list"); copied(p.folder ? "Folder" : "File")
+            })
+        ]
+        // A folder has kitty among its apps already
+        if (!p.folder) out.push(act("terminal", 0xF018D, "Terminal here", p.where, ["kitty", "shell", "console"], () => Sys.launch("kitty --directory " + quote(folder))))
+        return out
+    }
+    function showCommand(p) {
+        const files = usual({ mime: "inode/directory" })?.id ?? "", uri = Apps.quote(uriOf(p))
+        if (/nautilus/i.test(files)) return "nautilus --select " + uri
+        if (/nemo/i.test(files)) return "nemo " + Apps.quote(p.path)
+        return "gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1"
+             + " --method org.freedesktop.FileManager1.ShowItems " + Apps.quote(JSON.stringify([uriOf(p)])) + " ''"
+    }
+    function uriOf(p) { return "file://" + p.path.split("/").map(encodeURIComponent).join("/") }
 
     // ---- opening ----
     function command(p, e) {
         const quote = Apps.quote
         if (e.id === "kitty") return "kitty --directory " + quote(p.folder ? p.path : p.path.replace(/\/[^\/]*$/, "") || "/")
-        const uri = "file://" + p.path.split("/").map(encodeURIComponent).join("/")
+        const uri = uriOf(p)
         let took = false
         let cmd = e.execString.replace(/%(.)/g, (all, c) => {
             if (c === "%") return "%"
@@ -125,6 +155,7 @@ Singleton {
         return e.workingDirectory ? "cd " + quote(e.workingDirectory) + " && " + cmd : cmd
     }
     function open(p, e, picked, keep) {
+        if (e?.action) { e.run(); return }
         const app = e ?? usual(p)
         if (!app) return
         const opened = Object.assign({}, saved.opened, { [p.path]: Math.round(Date.now() / 1000) })
