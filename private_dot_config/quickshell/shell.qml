@@ -6,6 +6,7 @@
 import Quickshell
 
 ShellRoot {
+    readonly property int travelling: Travel.current      // keeps the travel log from the start
     Variants {
         model: Quickshell.screens
         Bar {}

@@ -7,11 +7,16 @@ PopupWindow {
     property int offset: 0
     readonly property date first: new Date(today.getFullYear(), today.getMonth() + offset, 1)
     readonly property int lead: (first.getDay() + 6) % 7    // weeks start on Monday
-    onVisibleChanged: if (visible) { offset = 0; notes.calm = Lines.pick("calm") }
+    onVisibleChanged: if (visible) { offset = 0; looked = -1; notes.calm = Lines.pick("calm") }
 
-    implicitWidth: 300; implicitHeight: 264 + notes.height
+    implicitWidth: 300; implicitHeight: 264 + travel.height + notes.height
     color: "transparent"
     grabFocus: true
+
+    // The travel log: of the day pointed at, else of this week, or of the month if turned to another
+    property int looked: -1             // the day under the pointer, counted from the first one shown
+    readonly property date monday: new Date(today.getFullYear(), today.getMonth(), today.getDate() - (today.getDay() + 6) % 7)
+    function dayAt(i) { return new Date(first.getFullYear(), first.getMonth(), 1 - lead + i) }
 
     property alias face: face
     Rectangle {
@@ -68,10 +73,14 @@ PopupWindow {
                 model: 42
                 Rectangle {
                     required property int index
-                    readonly property date day: new Date(root.first.getFullYear(), root.first.getMonth(), 1 - root.lead + index)
+                    readonly property date day: root.dayAt(index)
                     readonly property bool isToday: day.toDateString() === root.today.toDateString()
                     width: 34; height: 29; radius: 14
-                    color: isToday ? Theme.tint(0.85, Theme.trainB) : "transparent"
+                    color: isToday ? Theme.tint(0.85, Theme.trainB) : hover.hovered ? Theme.platform : "transparent"
+                    HoverHandler {
+                        id: hover
+                        onHoveredChanged: if (hovered) root.looked = index; else if (root.looked === index) root.looked = -1
+                    }
                     Text {
                         anchors.centerIn: parent
                         text: parent.day.getDate()
@@ -82,9 +91,18 @@ PopupWindow {
                 }
             }
         }
+        TravelMap {
+            id: travel
+            y: 264; width: parent.width
+            label: root.looked >= 0 ? Qt.formatDate(root.dayAt(root.looked), "ddd, d MMMM") : root.offset === 0 ? "This week" : Qt.formatDate(root.first, "MMMM")
+            log: !root.visible ? { t: {}, n: 0, most: 0 }
+                : root.looked >= 0 ? Travel.sum(root.dayAt(root.looked), 1)
+                : root.offset === 0 ? Travel.sum(root.monday, 7)
+                : Travel.sum(root.first, new Date(root.first.getFullYear(), root.first.getMonth() + 1, 0).getDate())
+        }
         NoteList {
             id: notes
-            y: 264; width: parent.width
+            y: 264 + travel.height; width: parent.width
         }
     }
 }

@@ -180,7 +180,10 @@ Singleton {
     }
 
     // ---- media ----
-    readonly property var player: Mpris.players.values.find(p => p.isPlaying) ?? Mpris.players.values[0] ?? null
+    readonly property var player: {
+        const all = Mpris.players.values.filter(p => !p.dbusName.endsWith(".playerctld"))   // it only mirrors the others
+        return all.find(p => p.isPlaying) ?? all[0] ?? null
+    }
 
     // ---- hover details: gathered only while `detail` names them ----
     property string detail: ""

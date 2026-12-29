@@ -7,7 +7,9 @@ Item {
     id: root
     property int glyph
     property string label
-    property int value: 0
+    property real value: 0
+    property bool train: false          // one runs at the end of the coloured part
+    property real reserve: 0            // room for something at the right when wide
     property color line: Theme.lineA
     property int cell: 60
     property bool expandable: false
@@ -66,7 +68,7 @@ Item {
         }
         Column {
             x: icon.width + 7; y: 2
-            width: Math.max(0, root.modeWidth - icon.width - 22)
+            width: Math.max(0, root.modeWidth - icon.width - 22 - root.reserve)
             opacity: root.mode === "wide" ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 200 } }
@@ -93,6 +95,14 @@ Item {
             width: parent.width * Math.max(0, Math.min(100, root.value)) / 100
             color: root.line
         }
+    }
+    Rectangle {
+        visible: root.train
+        width: 16; height: 8; radius: 4
+        x: 4 + (parent.width - width - 6) * Math.max(0, Math.min(100, root.value)) / 100; y: Theme.lowY - 4
+        z: 1
+        color: root.line
+        border { width: 1.5; color: Theme.stop }
     }
     Rectangle {                         // the stop
         x: -4; y: Theme.lowY - 4

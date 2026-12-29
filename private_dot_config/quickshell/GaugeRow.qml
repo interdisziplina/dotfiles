@@ -18,6 +18,7 @@ Item {
     function widthOf(g) {
         return wide === null ? g.cell : wide === g ? total - iconCell * (gauges.length - 1) : iconCell
     }
+    function look(g) { candidate = g; if (wide) wide = g; else dwell.restart() }
     function reset() { wide = null; candidate = null }
 
     // Volume and brightness have nothing more to say, so they neither open nor close anything.
@@ -26,7 +27,7 @@ Item {
         readonly property real pos: 0.66 + 0.21 * root.gauges.indexOf(this) / Math.max(1, root.gauges.length - 1)
         mode: root.modeOf(this)
         modeWidth: root.widthOf(this)
-        onHovered: if (expandable) { root.candidate = this; if (root.wide) root.wide = this; else dwell.restart() }
+        onHovered: if (expandable) root.look(this)
     }
     HoverHandler {
         id: hover
@@ -39,16 +40,14 @@ Item {
     Binding { target: Sys; property: "detail"; value: root.wide === net ? "net" : root.wide === cpu ? "cpu" : root.wide === mem ? "mem" : root.wide === disk ? "disk" : "" }
 
     Row {
-        G {
+        Player {
             id: media
+            readonly property real pos: 0.66
             visible: Sys.player !== null
-            cell: 110; expandable: true
-            glyph: Sys.player?.isPlaying ? 0xF03E4 : 0xF040A
-            label: Sys.player?.trackTitle || Sys.player?.identity || ""
-            detail1: label; detail2: Sys.player?.trackArtist ?? ""
-            value: Sys.player?.isPlaying ? 100 : 0
+            cell: 110
+            mode: root.modeOf(this); modeWidth: root.widthOf(this)
             line: Theme.tint(pos, Theme.lineB)
-            onClicked: b => b === Qt.RightButton ? Sys.player.next() : Sys.player.togglePlaying()
+            onHovered: root.look(this)
         }
         G {
             id: net

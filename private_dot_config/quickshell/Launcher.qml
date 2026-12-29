@@ -79,7 +79,7 @@ PanelWindow {
         changing = false; ticket = null; mainText = ""; lineText = ""
         input.text = ""; main.selected = 0; target = null
         Places.refresh()
-        Calc.carried = ""
+        Calc.carried = ""; Calc.dated = false
         greeting = Lines.pick("where")
         Modes.open = false
         tries = 0; pointer = null

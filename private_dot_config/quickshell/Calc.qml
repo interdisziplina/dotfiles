@@ -21,6 +21,7 @@ Singleton {
     })
 
     // ---- is it a sum? ----
+    property bool dated: false          // reset by the launcher on opening
     function read(text) {               // the sum in qalc's words, or ""
         let t = text.trim().replace(/−/g, "-").replace(/×/g, "*").replace(/÷/g, "/")
         const forced = t.startsWith("=")
@@ -53,6 +54,7 @@ Singleton {
         sum = s; wanted = false
         pending = s !== ""
         if (pending) soon.restart(); else soon.stop()
+        if (pending && !dated) { dated = true; mine.reload() }      // qalc -e may have run meanwhile
     }
 
     // ---- the answer ----
