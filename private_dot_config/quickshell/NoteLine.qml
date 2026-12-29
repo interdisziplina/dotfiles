@@ -25,6 +25,7 @@ PanelWindow {
         readonly property int gap: 10
         readonly property var shown: Notes.standing.slice(0, Notes.maxShown)
         readonly property real extent: shown.reduce((y, e) => y + e.h + gap, win.offset + gap) + (more.count > 0 ? 30 : 0)
+        // Where a card belongs: below all before it. Leaving ones already give up their room.
         function slotOf(e) {
             let y = win.offset + gap
             for (const x of Notes.popups) {

@@ -14,6 +14,7 @@ Singleton {
     property bool open: false
     property var screen: null           // where it is (or was last) open
     property real bottom: 0             // its lower edge, seen from below the bar
+    // s: the screen to open on
     function toggle(s) {
         if (open) { open = false; return }
         screen = s
@@ -43,6 +44,7 @@ Singleton {
     readonly property bool awake: keep.awakeUntil !== 0
     readonly property bool awakeForever: keep.awakeUntil < 0
     readonly property string awakeLeft: awakeForever ? "until switched off" : span(until(keep.awakeUntil)) + " left"
+    // 0 ends it, -1 is without limit
     function stayAwake(minutes) { keep.awakeUntil = minutes < 0 ? -1 : minutes > 0 ? Date.now() + 60000 * minutes : 0 }
     Process {
         running: root.awake
@@ -82,11 +84,13 @@ Singleton {
         keep.dark = dark
         keep.night = dark
     }
+    // Not before the state from before a reload is back, or it would be overruled
     onDarkChanged: followClock()
     PersistentProperties { reloadableId: "metro-modes-ready"; onLoaded: root.followClock() }
     function setNight(on) { keep.night = on }
     function setAuto(on) { saved.auto = on; save.restart() }
     function hhmm(m) { return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0") }
+    // which: "from" or "to"
     function shift(which, later) {      // half an hour at a time
         saved[which] = (saved[which] + (later ? 30 : 1410)) % 1440
         save.restart()
@@ -116,6 +120,7 @@ Singleton {
         command: ["setpriv", "--pdeathsig", "TERM", "hyprsunset", "-t", String(saved.warmth)]
         onExited: if (root.night) keep.night = false
     }
+    // While scrolling: tell the running hyprsunset only the last value
     Timer {
         id: warm
         interval: 80
@@ -127,7 +132,8 @@ Singleton {
     readonly property real timerLeft: until(keep.timerEnd)
     readonly property int timerMinutes: timing ? Math.ceil(timerLeft / 60000) : 0
     readonly property real timerShare: timing ? Math.min(1, timerLeft / keep.timerTotal) : 0
-    property var rung: null
+    property var rung: null             // the message that the last timer has ended
+    // A new timer (0: none) also puts away the message of the last one
     function setTimer(minutes) {
         if (rung && Notes.popups.includes(rung)) Notes.dismiss(rung)
         rung = null

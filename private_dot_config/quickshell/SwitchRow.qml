@@ -4,9 +4,9 @@ import QtQuick
 
 Row {
     id: root
-    property Item wide: null
-    property Item candidate: null
-    property int count: 3
+    property Item wide: null            // the expanded switch
+    property Item candidate: null       // hovered, about to expand
+    property int count: 3               // how many are in the row
     readonly property int iconCell: 48
     spacing: 7
     function modeOf(s) { return wide === null ? "normal" : wide === s ? "wide" : "icon" }

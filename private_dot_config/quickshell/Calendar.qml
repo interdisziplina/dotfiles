@@ -1,10 +1,12 @@
+// The popup under the date: a month, the travel log and what was missed.
+// Scroll or click the arrows for other months.
 import QtQuick
 import Quickshell
 
 PopupWindow {
     id: root
     property date today
-    property int offset: 0
+    property int offset: 0              // months from now
     readonly property date first: new Date(today.getFullYear(), today.getMonth() + offset, 1)
     readonly property int lead: (first.getDay() + 6) % 7    // weeks start on Monday
     onVisibleChanged: if (visible) { offset = 0; looked = -1; notes.calm = Lines.pick("calm") }

@@ -5,15 +5,15 @@ import QtQuick
 
 Item {
     id: root
-    property int glyph
+    property int glyph                  // code point, see Theme.glyph
     property string label
-    property real value: 0
+    property real value: 0              // percent
     property bool train: false          // one runs at the end of the coloured part
     property real veil: 1               // fades icon and label, to change them unseen
     property real reserve: 0            // room for something at the right when wide
     property color line: Theme.lineA
-    property int cell: 60
-    property bool expandable: false
+    property int cell: 60               // width in normal mode
+    property bool expandable: false     // has details to show on hover
     property color accent: "transparent"    // set to colour icon and label (a mild warning)
     readonly property bool accented: accent.a > 0
     property bool alarm: false              // fills the whole gauge in the warning colour
@@ -21,7 +21,7 @@ Item {
     // then stays solid: impossible to miss, but no endless animation.
     onAlarmChanged: if (alarm) pulse.restart(); else pulse.stop()
     onLabelChanged: if (alarm) pulse.restart()
-    property string detail1: label
+    property string detail1: label      // the two lines when wide
     property string detail2
     property string mode: "normal"      // normal | wide | icon
     property real modeWidth: cell

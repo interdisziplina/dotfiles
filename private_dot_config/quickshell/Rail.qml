@@ -8,11 +8,11 @@ Item {
     property int glyph
     property string text                // on the train
     property real value: 0              // 0..1
-    property real pos: 0.8
+    property real pos: 0.8              // place in palettes that change along the line
     property bool dim: false            // muted, or no timer
     property var stops: []              // [{ at: 0..1, t: label }]: click to go there
     property bool dragging: false
-    property real aim: 0
+    property real aim: 0                // where the pointer holds it
     signal moved(real to)               // while dragging
     signal released(real to)
     signal iconClicked()
@@ -79,6 +79,7 @@ Item {
         cursorShape: Qt.PointingHandCursor
         preventStealing: true
         property real acc: 0
+        // Snaps to a stop nearby
         function at(x) {
             const v = Math.max(0, Math.min(1, (x - root.x0 - root.carWidth / 2) / root.room))
             const near = root.stops.find(s => Math.abs(s.at - v) * root.room < 7)

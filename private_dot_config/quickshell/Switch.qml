@@ -34,7 +34,7 @@ Item {
     }
     Rectangle {                         // the train
         id: train
-        property real head: root.on ? 1 : 0
+        property real head: root.on ? 1 : 0     // its two ends, as shares of the width
         property real tail: 0
         x: root.width * tail
         width: root.width * Math.max(0, head - tail)

@@ -3,6 +3,8 @@
 // ^ Render on the Intel iGPU only. Without this, merely loading the NVIDIA EGL
 //   driver can keep the dGPU awake. Programs opened from the bar are spawned by
 //   Hyprland (Sys.launch), so they do not inherit it.
+// One bar per screen; the others exist once and move to the screen in use.
+// README.md explains how it all fits together.
 import Quickshell
 
 ShellRoot {

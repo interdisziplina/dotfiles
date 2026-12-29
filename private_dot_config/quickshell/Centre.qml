@@ -28,6 +28,8 @@ PanelWindow {
     }
     Binding { target: Modes; property: "bottom"; value: board.y + board.full - Theme.barHeight }
 
+    // The line starts at the terminus (from), then moves over to trackX. Every section says
+    // with stopY where its stop belongs; lineT is the place in the palette at height y.
     readonly property real trackX: 362
     readonly property real fromX: width - 23        // below the middle of the terminus
     readonly property real fromY: 39
@@ -90,6 +92,7 @@ PanelWindow {
                 height: board.full
                 enabled: Modes.open
 
+                // ---- the sections, from top to bottom ----
                 Column {
                     id: switches
                     readonly property real stopY: height / 2
@@ -237,6 +240,7 @@ PanelWindow {
                     glyph: 0xF051B
                     // Evenly spaced, as on any metro map, whatever the real distances
                     readonly property var marks: [0, 5, 15, 25, 45, 60]
+                    // Place on the rail (0..1) -> minutes, and back
                     function minutesAt(v) {
                         const k = Math.min(marks.length - 2, Math.floor(v * (marks.length - 1))), f = v * (marks.length - 1) - k
                         return Math.round(marks[k] + f * (marks[k + 1] - marks[k]))

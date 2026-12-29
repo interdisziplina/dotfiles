@@ -1,8 +1,8 @@
 pragma Singleton
 // The travel log: how long each workspace was the current one, by day, and how
 // many trips there were between them. Time away, locked or suspended does not
-// count. No titles, no apps. Kept in the state
-// folder, outside the dotfiles; the calendar shows it (TravelMap.qml).
+// count. No titles, no apps. Kept in the state folder, outside the dotfiles; the
+// calendar shows it (TravelMap.qml).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -21,6 +21,7 @@ Singleton {
     property var recent: []             // the last few bookings, to take back
     property bool dirty: false
 
+    // The names of the days in the file
     function key(date) { return Qt.formatDate(date, "yyyy-MM-dd") }
     // Book the time since the last call. The minute clock calls too, so a longer gap
     // was spent suspended (or is a jump of the clock) and does not count.
@@ -39,6 +40,7 @@ Singleton {
         }
         recent = []
     }
+    // Every minute, once it is known whether the screen is locked
     function tick(isLocked) {
         if (isLocked && !locked) { locked = true; since = Date.now() }     // less than a minute lost
         else { book(); locked = isLocked }

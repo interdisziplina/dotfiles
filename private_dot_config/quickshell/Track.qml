@@ -1,4 +1,4 @@
-// Plain track with a stop at its start.
+// Plain track with a stop at its start, under the tray and the date.
 import QtQuick
 
 Rectangle {

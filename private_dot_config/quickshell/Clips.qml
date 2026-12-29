@@ -1,6 +1,10 @@
 pragma Singleton
 // What was copied, for the launcher: ' lists it. Kept by cliphist in a folder in
 // memory, so it is gone after a restart. The list is read only while it is shown.
+//   db      the history       apps     which app each came from: id, checksum, app
+//   first   leave out what is on the clipboard at the start
+//   own     the launcher itself is about to copy       paused   record nothing
+//   thumbs  small pictures, only while the list is shown
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -56,6 +60,7 @@ Singleton {
             }
         }
     }
+    // A row of cliphist's list -> a result for the launcher
     function parse(row, apps) {
         const cut = row.indexOf("\t"), id = row.slice(0, cut), text = row.slice(cut + 1)
         const c = { action: true, clip: true, id: id, name: text.trim() || "(blank)", genericName: "", glyph: Theme.glyph(0xF09A8), type: "text/plain", picture: false,
@@ -75,6 +80,7 @@ Singleton {
         c.run = () => root.take(c)
         return c
     }
+    // The part of the list in view. The controls stay at the end of it, except in a search.
     function search(query, limit) {
         if (!loaded) return []
         const words = Apps.plain(query).split(/\s+/).filter(Boolean)
@@ -121,6 +127,7 @@ Singleton {
     // ---- doing ----
     // For anything the launcher copies itself: the window behind it had no part in it
     function copy(cmd) { Sys.launch("touch " + Apps.quote(dir + "/own") + "; " + cmd) }
+    // Copy it again
     function take(c) {
         copy(db + " decode " + c.id + " | wl-copy" + (c.type ? " --type " + c.type : ""))
         Notes.post({ app: "Launcher", glyph: Theme.glyph(0xF014C), summary: "Copied again", total: 3, through: false })

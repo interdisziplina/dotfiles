@@ -19,10 +19,13 @@ PanelWindow {
     WlrLayershell.namespace: "metro-bar"
     Component.onCompleted: Sys.bars = Object.assign({}, Sys.bars, { [screen.name]: bar })
 
+    // Workspace shown on this screen, whether or not the screen is in use
     readonly property var monitor: Hyprland.monitorFor(screen)
     readonly property int activeId: monitor?.activeWorkspace?.id ?? 1
 
     // ---- geometry: three islands with 45 degree edges ----
+    // From left to right: leftEnd | freeL  midL [title] midR  freeR | rightStart
+    // free: where the title may be; mid: where it is, animated
     readonly property real h: Theme.barHeight
     readonly property real leftEnd: stationRow.x + stationRow.width + 10
     readonly property real rightStart: right.x - 14
@@ -61,6 +64,8 @@ PanelWindow {
     }
 
     // ---- the line: three stripes, nested or side by side ----
+    // t, s, l: heights in the tunnel, at the stations and under the title.
+    // a to d: where it climbs and falls, always at 45 degrees.
     readonly property var route: {
         const t = Theme.tunnelY, s = Theme.stationY, l = Theme.lowY, up = s - t, down = l - t
         const a = leftEnd - 4, b = midL + 6, c = midR - 6, d = rightStart + 6
@@ -157,6 +162,8 @@ PanelWindow {
         const t = Hyprland.activeToplevel ?? Hyprland.toplevels.values.find(t => t.wayland?.activated)
         return t && t.workspace?.id === activeId ? t : null
     }
+    // On an empty workspace the title says what the wallpaper shows; image-essence is a
+    // separate script that describes pictures
     readonly property bool emptyStation: (monitor?.activeWorkspace?.toplevels.values.length ?? 0) === 0
     property string wallpaper: ""
     onEmptyStationChanged: if (emptyStation) essence.running = true

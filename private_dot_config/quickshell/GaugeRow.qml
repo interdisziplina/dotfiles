@@ -6,7 +6,7 @@ import Quickshell
 Item {
     id: root
     property Item wide: null            // the expanded gauge
-    property Item candidate: null
+    property Item candidate: null       // hovered, about to expand
     readonly property int iconCell: 28
     readonly property var gauges: [media, net, cpu, mem, disk, vol, light, bat].filter(g => g !== media || Sys.player !== null)
     readonly property int total: gauges.reduce((sum, g) => sum + g.cell, 0)
@@ -18,6 +18,7 @@ Item {
     function widthOf(g) {
         return wide === null ? g.cell : wide === g ? total - iconCell * (gauges.length - 1) : iconCell
     }
+    // The first takes a moment, so that passing by opens nothing; then they follow at once
     function look(g) { candidate = g; if (wide) wide = g; else dwell.restart() }
     function reset() { wide = null; candidate = null }
 

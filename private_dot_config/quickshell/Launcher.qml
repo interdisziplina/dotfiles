@@ -27,6 +27,8 @@ PanelWindow {
     readonly property int rowHeight: 42
     readonly property int firstRow: 66
     readonly property int trackX: 30
+    // Two lists: main has the destinations, lines the apps to open one with. The text typed
+    // for each is kept, so that going back finds everything as it was.
     readonly property Stops list: changing ? lines : main
     readonly property var results: list.results
     readonly property var found: open || visible ? Apps.destinations(mainText, maxRows) : []
@@ -35,11 +37,11 @@ PanelWindow {
     // ---- changing: which app to open a file or folder with ----
     property bool changing: false
     property var ticket: null           // the file or folder; stays until the next one, for the way back
-    property string greeting: ""
-    property string hint: ""
+    property string greeting: ""        // in the empty field, from Lines.qml
+    property string hint: ""            // the same while changing
     property string mainText: ""
     property string lineText: ""
-    property real leg: changing ? 1 : 0
+    property real leg: changing ? 1 : 0 // 0 main list, 1 the apps, in between while sliding
     Behavior on leg { enabled: win.open; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
     function change() {
         const p = main.results[main.selected]
@@ -87,12 +89,15 @@ PanelWindow {
         input.forceActiveFocus()
     }
     Binding { target: Clips; property: "shown"; value: (win.open || win.visible) && win.mainText.startsWith("'") }
+    // d: 1 down, -1 up; round and round
     function move(d) {
         const next = results[selected + d]
         if (results[selected]?.clip && !next?.clip && Clips.scroll(d)) return   // the list moves, the train stays
         if (results.length) list.selected = (selected + d + results.length) % results.length
         if (results[selected]?.id !== "clear") Clips.sure = false
     }
+    // jump: with Shift or Ctrl. Then an app's window is focused, a file asks for the app,
+    // and an app picked for a file becomes the usual one.
     function accept(jump) {
         const e = results[selected]
         if (!e) return
@@ -107,7 +112,7 @@ PanelWindow {
         open = false
     }
     // Jump once the launcher is gone; until then it holds the keyboard focus.
-    property var target: null
+    property var target: null           // the window
     property var pointer: null          // where the mouse was last seen
     onVisibleChanged: if (!visible && target) { Sys.focusWindow(target); target = null }
 
@@ -116,10 +121,10 @@ PanelWindow {
     // ---- open means typing goes here ----
     // A click elsewhere closes the launcher. Whatever else takes the keyboard (say,
     // the control centre on its way out) has to give it back, or the launcher closes.
-    property bool armed: true
-    property real armedAt: 0
-    property int tries: 0
-    property real centreLeft: 0
+    property bool armed: true           // false for a moment, to grab again
+    property real armedAt: 0            // when the grab last began
+    property int tries: 0               // to get the keyboard back, in a row
+    property real centreLeft: 0         // when the control centre last closed
     HyprlandFocusGrab {
         active: win.open && win.armed
         windows: [win]

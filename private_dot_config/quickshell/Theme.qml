@@ -10,6 +10,8 @@ Singleton {
 
     // line: outer, middle and core stripe of the track (also used by the gauges)
     // train: gradient ends; ring: station outline; faint: the time
+    // ink: outlines and the dark behind; platform: raised surfaces; text, soft: main and
+    // secondary text; onTrain: text on the train
     // Optional: spectrum (a function below) colours everything by its position
     // along the bar; lanes: true runs the stripes side by side, not nested;
     // amber/red: warning colours.
@@ -56,16 +58,19 @@ Singleton {
 
     // Colour at position t (0 left, 1 right); plain palettes use the fallback.
     function tint(t, fallback) { return p.spectrum ? p.spectrum(clamp(t)) : fallback }
+    // Text colour readable on a train at position t
     function onTrainAt(t) {
         if (!p.spectrum) return p.onTrain
         const c = p.spectrum(clamp(t))
         return 0.30 * c.r + 0.59 * c.g + 0.11 * c.b > 0.48 ? ink : "#ffffff"
     }
+    // Colour of one stripe (0 outer, 1 middle, 2 core) at position t
     function stripe(t, lane) {
         if (!p.spectrum) return p.line[lane]
         const c = p.spectrum(clamp(t))
         return lane === 0 ? Qt.darker(c, 1.7) : c
     }
+    // From where to where each stripe runs, sideways from the middle of the line
     readonly property var lanes: p.lanes ? [[-3.75, -1.25], [-1.25, 1.25], [1.25, 3.75]]
                                          : [[-3.75, 3.75], [-2.25, 2.25], [-0.75, 0.75]]
     // Outline of the band between two sideways offsets from route r (mitred
@@ -83,6 +88,7 @@ Singleton {
         }
         return one.concat(two.reverse(), [one[0]])
     }
+    // A few colours to tell a palette by, for the control centre
     function sample(name) {
         const q = palettes[name]
         return q.spectrum ? [0.05, 0.3, 0.55, 0.8].map(q.spectrum) : q.line
@@ -114,6 +120,7 @@ Singleton {
 
     readonly property string font: "Inter Display"
     readonly property string glyphFont: "IosevkaTerm Nerd Font"
+    // Symbols are written as code points, as editors tend to show the real ones as boxes
     function glyph(code) { return String.fromCodePoint(code) }
 
     function set(name) {
@@ -143,7 +150,7 @@ Singleton {
             "$ink = " + rgba(ink), "$casing = " + rgba(ink, 0.85), "$text = " + rgba(text), "$soft = " + rgba(text, 0.65),
             "$stop = " + rgba(stop), "$amber = " + rgba(amber), "$red = " + rgba(red)]
         for (const i of [0, 1, 2]) lines.push("$stripe" + i + " = " + stripe(i), "$y" + i + " = " + y[i], "$b" + i + " = " + b[i])
-lines.push("$redText = ##" + hex(red).slice(0, 6))      // for text markup; ## is an escaped #
+        lines.push("$redText = ##" + hex(red).slice(0, 6))      // for text markup; ## is an escaped #
         const train = p.spectrum ? p.spectrum(0.5) : stop
         lines.push("$train = " + rgba(train), "$trainText = ##" + hex(train).slice(0, 6))
         return lines.join("\n") + "\n"

@@ -1,6 +1,11 @@
 pragma Singleton
 // What the launcher knows: installed apps, how often each is started, which
-// are running, and how to rank them.
+// are running, and how to rank them. destinations() is what it asks for its list.
+//
+// Results are of three kinds, told apart by their properties:
+//   a desktop entry    an installed app
+//   place: true        a file or folder (Places.qml): path, name, where, mime, folder
+//   action: true       anything else with run(): a sum, a copy, a file action
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -8,6 +13,7 @@ import Quickshell.Hyprland
 
 Singleton {
     id: root
+    // Where what is remembered goes: outside the dotfiles
     readonly property string stateDir: Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state"
 
     readonly property var all: {
@@ -46,6 +52,7 @@ Singleton {
     function count(e) { return (saved.counts[e.name] ?? 0) + (before[e.name] ?? 0) }
 
     // ---- search ----
+    // Without accents and in lower case, so that "uber" finds "Über"
     function plain(s) { return (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() }
     function match(q, text) {           // 0 = no match, higher = better
         const t = plain(text)
@@ -60,6 +67,7 @@ Singleton {
         if (q.length > 1 && words.some(w => w[0] === q[0])) for (const ch of t) if (ch === q[i]) i++
         return i === q.length ? 25 : 0
     }
+    // Scored by how well the name fits (m), plus a little for habit (s)
     function search(query, limit) { return ranked(query).slice(0, limit).map(x => x.e) }
     // extra: apps to search as well, though menus hide them; these also go by their id
     function ranked(query, extra) {
@@ -100,6 +108,7 @@ Singleton {
     }
 
     // ---- running and starting ----
+    // An open window of this app, or null. Its class may be the id, the startup class or the icon.
     function windowOf(e) {
         const ids = [e.id, e.startupClass, e.icon].filter(Boolean).map(s => s.toLowerCase().replace(/\.desktop$/, ""))
         return Hyprland.toplevels.values.find(t => {
@@ -107,7 +116,9 @@ Singleton {
             return id !== "" && (ids.includes(id) || DesktopEntries.heuristicLookup(t.wayland.appId)?.name === e.name)
         }) ?? null
     }
+    // For the shell. Everything that was not written in these files goes through it.
     function quote(s) { return "'" + s.replace(/'/g, "'\\''") + "'" }
+    // The shell command that starts it
     function command(e) {
         const cmd = (e.runInTerminal ? ["kitty", "-e"] : []).concat(Array.from(e.command)).map(quote).join(" ")
         return e.workingDirectory ? "cd " + quote(e.workingDirectory) + " && " + cmd : cmd

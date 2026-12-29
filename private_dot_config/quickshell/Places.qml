@@ -8,7 +8,7 @@ import Quickshell.Io
 Singleton {
     id: root
     readonly property string home: Quickshell.env("HOME")
-    property var all: []
+    property var all: []                // { path, name, where, mime, folder, time, score, place: true }
     property var kinds: ({})            // mime type -> { usual, apps }
     property string browser: "firefox"
 
@@ -32,7 +32,7 @@ Singleton {
         id: reader
         command: [Quickshell.shellDir + "/places.py", ...Object.keys(saved.opened)]
         stdout: StdioCollector {
-            property string last: ""
+            property string last: ""        // the same as last time: keep the list, and its icons, as they are
             onStreamFinished: {
                 if (!text || text === last) return
                 last = text
@@ -46,6 +46,7 @@ Singleton {
             }
         }
     }
+    // Paths as shown, with ~ for the home folder
     function short(p) { return p === home || p.startsWith(home + "/") ? "~" + p.slice(home.length) : p }
     function lastUsed(p) { return Math.max(p.time, saved.opened[p.path] ?? 0) }
 
@@ -81,10 +82,12 @@ Singleton {
     }
 
     // ---- which app ----
+    // Desktop ids come with or without ".desktop"
     function app(id) {
         DesktopEntries.applications.values.length   // re-run once the app list has loaded
         return id ? DesktopEntries.byId(id.replace(/\.desktop$/, "")) : null
     }
+    // Picked here with Ctrl+Enter, else the desktop's default, else the browser
     function usual(p) {
         if (!p) return null
         return app(saved.usual[p.mime]) ?? app(kinds[p.mime]?.usual) ?? app(browser)
@@ -129,6 +132,7 @@ Singleton {
         if (!p.folder) out.push(act("terminal", 0xF018D, "Terminal here", p.where, ["kitty", "shell", "console"], () => Sys.launch("kitty --directory " + quote(folder))))
         return out
     }
+    // Each file manager has its own way to point at a file; the last is the common one
     function showCommand(p) {
         const files = usual({ mime: "inode/directory" })?.id ?? "", uri = Apps.quote(uriOf(p))
         if (/nautilus/i.test(files)) return "nautilus --select " + uri
@@ -139,6 +143,7 @@ Singleton {
     function uriOf(p) { return "file://" + p.path.split("/").map(encodeURIComponent).join("/") }
 
     // ---- opening ----
+    // Exec lines have placeholders: %f %F for paths, %u %U for addresses. Others are dropped.
     function command(p, e) {
         const quote = Apps.quote
         if (e.id === "kitty") return "kitty --directory " + quote(p.folder ? p.path : p.path.replace(/\/[^\/]*$/, "") || "/")
@@ -154,6 +159,8 @@ Singleton {
         if (e.runInTerminal) cmd = "kitty -e " + cmd
         return e.workingDirectory ? "cd " + quote(e.workingDirectory) + " && " + cmd : cmd
     }
+    // e: the app or action, else the usual one. picked: chosen by hand, so remember it;
+    // keep: use it for this type from now on.
     function open(p, e, picked, keep) {
         if (e?.action) { e.run(); return }
         const app = e ?? usual(p)

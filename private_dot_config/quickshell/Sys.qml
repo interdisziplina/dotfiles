@@ -1,6 +1,7 @@
 pragma Singleton
-// System state. Everything is event driven except cpu/memory (slow timer,
-// slower still on battery) and disk (every 5 minutes).
+// The state of the computer, and starting programs. Everything is event driven
+// except cpu, memory and network counters (one slow timer, slower still on battery)
+// and disk (every 5 minutes). Figures shown only on hover are gathered only then.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -19,7 +20,7 @@ Singleton {
         Hyprland.dispatch("hl.dsp.exec_cmd(" + JSON.stringify(cmd) + ")")
     }
 
-    property var bars: ({})             // screen name -> Bar
+    property var bars: ({})             // screen name -> Bar, so that the launcher can join its track
 
     // Asking the app to activate itself only marks it urgent (Hyprland ignores
     // such requests by default), so tell Hyprland directly.
@@ -44,12 +45,12 @@ Singleton {
     }
 
     // ---- cpu / memory ----
-    property int cpu: 0
+    property int cpu: 0                 // percent, as all the figures without a unit
     property int mem: 0
     property real memTotalK: 0
     property real memUsedK: 0
     property real swapUsedK: 0
-    property real lastIdle: 0
+    property real lastIdle: 0           // the previous reading; load is the difference between two
     property real lastTotal: 0
 
     Timer {
@@ -83,7 +84,7 @@ Singleton {
 
     // ---- disk ----
     property int disk: 0
-    property real diskTotalK: 0
+    property real diskTotalK: 0         // K: in KiB, for gib()
     property real diskFreeK: 0
     Process {
         id: df
@@ -133,7 +134,9 @@ Singleton {
     readonly property int volume: Math.round(100 * (sink?.audio?.volume ?? 0))
     readonly property var mic: Pipewire.defaultAudioSource
     readonly property bool micMuted: mic?.audio?.muted ?? false
+    // Sound devices only tell their volume while something tracks them
     PwObjectTracker { objects: [root.sink, root.mic] }
+    // setVolume: 0 to 1; the step functions: true for up
     function setVolume(v) { if (sink?.audio) sink.audio.volume = v }
     function toggleMic() { if (mic?.audio) mic.audio.muted = !mic.audio.muted }
     function stepVolume(up) {
@@ -142,6 +145,7 @@ Singleton {
     function toggleMute() { if (sink?.audio) sink.audio.muted = !sink.audio.muted }
 
     // ---- network ----
+    // The network connected to, not the device
     readonly property var wifi: {
         for (const d of Networking.devices.values)
             if (d.type === DeviceType.Wifi)
@@ -180,21 +184,23 @@ Singleton {
     }
 
     // ---- media ----
+    // The one playing, else any
     readonly property var player: {
         const all = Mpris.players.values.filter(p => !p.dbusName.endsWith(".playerctld"))   // it only mirrors the others
         return all.find(p => p.isPlaying) ?? all[0] ?? null
     }
 
     // ---- hover details: gathered only while `detail` names them ----
-    property string detail: ""
+    property string detail: ""          // "net", "cpu", "mem", "disk" or "", set by GaugeRow
     property string uptime: ""
     property string load: ""
     property int temp: 0
     property string ip: ""
     property real rxRate: 0
     property real txRate: 0
-    property var lastNet: null
+    property var lastNet: null          // the previous reading: { t, rx, tx, dev }
 
+    // How figures are written: 3h 20m, 1.5 (GiB), 12M (the gauge), 12.0 MB/s (the details)
     function duration(sec) {
         const d = Math.floor(sec / 86400), h = Math.floor(sec / 3600) % 24, m = Math.floor(sec / 60) % 60
         return d ? d + "d " + h + "h" : h ? h + "h " + m + "m" : m + "m"
@@ -203,6 +209,7 @@ Singleton {
     function shortRate(b) { const m = b / 1e6; return m >= 1000 ? (m / 1000).toFixed(1) + "G" : m >= 10 ? Math.round(m) + "M" : m.toFixed(1) + "M" }
     function rate(b) { return b >= 1e6 ? (b / 1e6).toFixed(1) + " MB/s" : Math.round(b / 1e3) + " kB/s" }
 
+    // The kernel's name of the device in use, as in /proc/net/dev
     readonly property string netDevice: {
         const d = Networking.devices.values.find(d => d.connected && d.type === (wired ? DeviceType.Wired : DeviceType.Wifi))
         return d?.name ?? ""
@@ -230,6 +237,9 @@ Singleton {
     property real rushLast: 0
     property real rushTop: 1            // the fastest this time, fills the gauge
     readonly property real rushRate: rush === "up" ? txRate : rxRate
+    // Called after every reading, with the times of this one and the one before, or
+    // with zeros if there is no connection. Speeds count relative to their thresholds;
+    // once shown, half of that is enough to stay.
     function watchRush(now, before) {
         const down = rxRate / rushDown, up = txRate / rushUp, most = Math.max(down, up)
         if (now > 0 && most >= (rush === "" ? 1 : 0.5)) {
@@ -259,6 +269,7 @@ Singleton {
             const f = row.split(":")[1].trim().split(/\s+/).map(Number)
             const now = { t: Date.now(), rx: f[0], tx: f[8], dev: root.netDevice }
             const old = root.lastNet?.dev === now.dev ? root.lastNet : null
+            // Two readings right after each other would give wild speeds
             if (old && now.t - old.t > 200) {
                 root.rxRate = 1000 * (now.rx - old.rx) / (now.t - old.t)
                 root.txRate = 1000 * (now.tx - old.tx) / (now.t - old.t)

@@ -10,12 +10,12 @@ Singleton {
     id: root
     property string sound: ""           // "" none, "system" or "mic"
     readonly property bool active: rec.running
-    property bool stopping: false
+    property bool stopping: false       // asked to end, still writing the file
     property real began: 0
     property string file: ""
-    property string problem: ""
+    property string problem: ""         // the last thing wf-recorder complained about
     property string region: ""          // from slurp; empty for the whole screen
-    property string output: ""
+    property string output: ""          // the screen's name
 
     SystemClock { id: clock; enabled: root.active; precision: SystemClock.Minutes }
     readonly property string length: { clock.date; return active ? Math.floor((Date.now() - began) / 60000) + " min" : "" }
@@ -60,6 +60,7 @@ Singleton {
             root.begin()
         }
     }
+    // Start recording region or output, with the sound chosen
     function begin() {
         const dir = (Quickshell.env("XDG_VIDEOS_DIR") || Quickshell.env("HOME") + "/Videos") + "/Recordings"
         file = dir + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd_HH-mm-ss") + ".mp4"

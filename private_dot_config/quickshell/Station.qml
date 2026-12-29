@@ -10,6 +10,7 @@ Item {
     property real pos: 0                // 0..1 along the bar
     property bool here: false           // the train is in this station
 
+    // null as long as nothing is on it: Hyprland creates workspaces when needed
     readonly property var ws: Hyprland.workspaces.values.find(w => w.id === wsId) ?? null
     readonly property var windows: ws ? ws.toplevels.values : []
     readonly property bool open: windows.length > 0 || here

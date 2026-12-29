@@ -21,6 +21,8 @@ Singleton {
     })
 
     // ---- is it a sum? ----
+    // Strict on purpose: "7zip", "2026-12" and "c++" are searches. "=" in front settles it.
+    // Order matters below: first tidy up, then translate into qalc's words, then decide.
     property bool dated: false          // reset by the launcher on opening
     function read(text) {               // the sum in qalc's words, or ""
         let t = text.trim().replace(/−/g, "-").replace(/×/g, "*").replace(/÷/g, "/")
@@ -46,6 +48,7 @@ Singleton {
     }
     property string carried: ""         // an answer put back into the field, to go on from
     function carry() { carried = answer; return answer }
+    // Called with the search field at every letter
     function ask(text) {
         if (text === carried && text !== "") return     // nothing added yet: the answer stays
         const s = read(text)
@@ -79,6 +82,7 @@ Singleton {
             if (root.wanted) root.take()
         }
     }
+    // Enter: copy the answer, or as soon as there is one
     function take() {
         if (pending) { wanted = true; return }
         if (answer === "") return

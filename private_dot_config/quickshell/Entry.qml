@@ -1,4 +1,4 @@
-// One notification. Text is copied out of the D-Bus object, because that object
+// One notification: only the data, NoteCard and NoteList draw it. Text is copied out of the D-Bus object, because that object
 // disappears the moment the app withdraws it, while the card is still leaving.
 import QtQuick
 import Quickshell.Services.Notifications
@@ -27,6 +27,7 @@ QtObject {
     function clean(t) {
         return t.replace(/<(?!\/?(b|i|u|a)\b)[^>]*>/gi, "").trim().replace(/\n+/g, "<br>")
     }
+    // Copy it out; urgent ones and those with no time limit stay until dismissed
     function read() {
         if (!n) return
         app = n.appName === "notify-send" ? "" : n.appName; summary = n.summary; body = clean(n.body)
@@ -38,6 +39,7 @@ QtObject {
         total = critical || t === 0 ? 0 : t > 0 ? Math.max(4, Math.min(20, t / 1000)) : 6
         left = total
     }
+    // Buttons on the card. "default" is what a click on the card itself does.
     readonly property var actions: n ? n.actions.filter(a => a.identifier !== "default" && a.text !== "") : []
 
     property Connections watch: Connections {

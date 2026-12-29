@@ -11,12 +11,15 @@ import Quickshell.Services.Notifications
 Singleton {
     id: root
     readonly property int maxShown: 4
-    property var popups: []             // newest first
-    property var missed: []
-    property bool dnd: false
+    // Every notification is an Entry (see there). It lives in popups while it is on
+    // screen, then either in missed or nowhere:
+    //   arrives -> show -> popups -> leave -> miss (time ran out) or discard (dismissed)
+    property var popups: []             // newest first, including those animating out
+    property var missed: []             // newest first, 30 at most; listed under the calendar
+    property bool dnd: false            // "Quiet": everything but urgent ones goes straight to missed
     readonly property var standing: popups.filter(e => !e.leaving)
     readonly property bool critical: standing.some(e => e.critical || e.through)   // may cover fullscreen windows
-    property var screen: null
+    property var screen: null           // the one in use when the first card came
     readonly property color lineColor: standing[0]?.critical ? Theme.red : Theme.tint(0.97, Theme.lineB)
 
     NotificationServer {
@@ -36,6 +39,7 @@ Singleton {
         Entry { id: self; onRefreshed: root.show(self) }
     }
 
+    // Also called again when the app changes the text of one already shown
     function show(e) {
         missed = missed.filter(x => x !== e)
         if (popups.includes(e)) { e.leaving = false; return }
@@ -53,12 +57,14 @@ Singleton {
         show(e)
         return e
     }
+    // File under missed, unless it is not worth keeping
     function miss(e) {
         if (!e.keep || !e.n) return discard(e)
         const all = [e].concat(missed.filter(x => x !== e))
         missed = all.slice(0, 30)
         all.slice(30).forEach(discard)
     }
+    // For good: tell the app, and destroy it once its card is surely gone
     function discard(e) {
         const n = e.n
         e.n = null
@@ -88,6 +94,7 @@ Singleton {
             }
         }
     }
+    // Done with it, wherever it is
     function dismiss(e) {
         if (popups.includes(e)) return leave(e, false)
         missed = missed.filter(x => x !== e)
@@ -128,8 +135,9 @@ Singleton {
     }
 
     // ---- battery ----
+    // A warning at 15 % and another at 5 %; each goes when plugged in
     readonly property int batteryLevel: !Sys.batteryKnown || Sys.plugged ? 0 : Sys.battery <= 5 ? 2 : Sys.battery <= 15 ? 1 : 0
-    property int lastLevel: 0
+    property int lastLevel: 0           // 0 fine, 1 low, 2 nearly empty
     property var batteryEntry: null
     onBatteryLevelChanged: {
         if (batteryEntry && batteryLevel !== lastLevel) { leave(batteryEntry, false); batteryEntry = null }
