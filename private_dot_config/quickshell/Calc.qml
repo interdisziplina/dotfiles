@@ -80,7 +80,7 @@ Singleton {
     function take() {
         if (pending) { wanted = true; return }
         if (answer === "") return
-        Sys.launch("wl-copy -- " + Apps.quote(answer))
+        Clips.copy("wl-copy -- " + Apps.quote(answer))
         Notes.post({ app: "Launcher", glyph: entry.glyph, summary: answer.replace(/</g, "&lt;"), body: "Copied", total: 3, through: false })
     }
 

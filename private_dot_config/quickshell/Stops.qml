@@ -76,14 +76,14 @@ Item {
             Text {
                 id: name
                 x: 90; anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, stop.entry?.clip ? (stop.entry.genericName ? 250 : stop.width - x - 30) : 250); elide: stop.place ? Text.ElideMiddle : Text.ElideRight
+                width: Math.min(implicitWidth, stop.entry?.clip ? Math.min(stop.entry.genericName ? 250 : 999, origin.x - x - 12) : 250); elide: stop.place ? Text.ElideMiddle : Text.ElideRight
                 text: stop.entry?.name ?? ""; textFormat: Text.PlainText
                 color: stop.fg
                 font { family: Theme.font; pixelSize: 15; weight: stop.here ? Font.DemiBold : Font.Medium }
             }
             Text {
                 x: name.x + Math.min(name.width, name.contentWidth) + 10; anchors.baseline: name.baseline
-                width: Math.max(0, (platform.visible ? platform.x : change.visible ? change.x : stop.width - 26) - x - 10)
+                width: Math.max(0, (platform.visible ? platform.x : origin.visible ? origin.x : change.visible ? change.x : stop.width - 26) - x - 10)
                 elide: stop.place ? Text.ElideMiddle : Text.ElideRight
                 text: {
                     if (stop.place) return stop.entry.where
@@ -99,6 +99,32 @@ Item {
                 textFormat: Text.PlainText
                 color: stop.here ? stop.fg : Theme.soft; opacity: stop.here ? 0.75 : 1
                 font { family: Theme.font; pixelSize: 12 }
+            }
+            Item {                  // the app something was copied from; its name when selected
+                id: origin
+                readonly property string app: stop.entry?.app ?? ""
+                property real shown: stop.here ? 1 : 0
+                Behavior on shown { enabled: root.board.open; NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+                visible: app !== ""
+                anchors { right: parent.right; rightMargin: 26; verticalCenter: parent.verticalCenter }
+                width: app === "" ? 0 : 20 + (from.width + 8) * shown; height: 20
+                clip: true
+                Text {
+                    id: from
+                    anchors { right: badge.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    width: Math.min(implicitWidth, 120); elide: Text.ElideRight
+                    text: stop.entry?.appName ?? ""; textFormat: Text.PlainText
+                    opacity: 0.75 * origin.shown
+                    color: stop.fg
+                    font { family: Theme.font; pixelSize: 12 }
+                }
+                IconImage {
+                    id: badge
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    implicitSize: 20
+                    source: origin.app ? Sys.iconFor([origin.app]) : ""
+                    asynchronous: true
+                }
             }
             Rectangle {             // already open: on which workspace
                 id: platform

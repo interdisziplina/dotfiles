@@ -43,20 +43,23 @@ Singleton {
     // ---- reading ----
     Process {
         id: reader
-        command: ["sh", "-c", 'cd "$1" && { [ -e paused ] && echo paused || echo on; } && [ -e db ] && cliphist -db-path db -preview-width 300 list', "sh", root.dir]
+        command: ["sh", "-c", 'cd "$1" && { [ -e paused ] && echo paused || echo on; } && { cat apps 2>/dev/null; echo --; } && [ -e db ] && cliphist -db-path db -preview-width 300 list', "sh", root.dir]
         stdout: StdioCollector {
             onStreamFinished: {
                 if (!root.shown) return
                 const rows = text.split("\n")
                 root.paused = rows.shift() === "paused"
-                root.all = rows.filter(Boolean).map(root.parse)
+                const apps = {}
+                for (let r; rows.length && (r = rows.shift()) !== "--";) { const f = r.split("\t"); apps[f[0]] = f[2] }
+                root.all = rows.filter(Boolean).map(r => root.parse(r, apps))
                 root.loaded = true
             }
         }
     }
-    function parse(row) {
+    function parse(row, apps) {
         const cut = row.indexOf("\t"), id = row.slice(0, cut), text = row.slice(cut + 1)
-        const c = { action: true, clip: true, id: id, name: text.trim() || "(blank)", genericName: "", glyph: Theme.glyph(0xF09A8), type: "text/plain", picture: false }
+        const c = { action: true, clip: true, id: id, name: text.trim() || "(blank)", genericName: "", glyph: Theme.glyph(0xF09A8), type: "text/plain", picture: false,
+                    app: apps[id] ?? "", appName: apps[id] ? DesktopEntries.heuristicLookup(apps[id])?.name ?? apps[id].split(".").pop() : "" }
         const image = text.match(/^\[\[ binary data (.+?) (\w+) (\d+)x(\d+) \]\]$/)
         if (image) Object.assign(c, { name: "Picture", genericName: image[3] + " × " + image[4] + " · " + image[1], glyph: Theme.glyph(0xF021F), type: "", picture: true })
         else if (text.startsWith("[[ binary data")) Object.assign(c, { name: "Data", genericName: text.slice(15, -3), glyph: Theme.glyph(0xF0214), type: "" })
@@ -75,7 +78,7 @@ Singleton {
     function search(query, limit) {
         if (!loaded) return []
         const words = Apps.plain(query).split(/\s+/).filter(Boolean)
-        const found = all.filter(c => { const t = Apps.plain(c.name + " " + c.genericName); return words.every(w => t.includes(w)) })
+        const found = all.filter(c => { const t = Apps.plain(c.name + " " + c.genericName + " " + c.appName); return words.every(w => t.includes(w)) })
         const room = words.length ? limit : limit - controls.length
         const start = Math.max(0, Math.min(from, found.length - room))
         more = Math.max(0, found.length - room - start)
@@ -116,16 +119,18 @@ Singleton {
     }
 
     // ---- doing ----
+    // For anything the launcher copies itself: the window behind it had no part in it
+    function copy(cmd) { Sys.launch("touch " + Apps.quote(dir + "/own") + "; " + cmd) }
     function take(c) {
-        Sys.launch(db + " decode " + c.id + " | wl-copy" + (c.type ? " --type " + c.type : ""))
+        copy(db + " decode " + c.id + " | wl-copy" + (c.type ? " --type " + c.type : ""))
         Notes.post({ app: "Launcher", glyph: Theme.glyph(0xF014C), summary: "Copied again", total: 3, through: false })
     }
     function remove(c) {
-        Quickshell.execDetached(["sh", "-c", 'printf "%s\\t\\n" "$2" | cliphist -db-path "$1/db" delete', "sh", dir, c.id])
+        Quickshell.execDetached(["sh", "-c", 'printf "%s\\t\\n" "$2" | cliphist -db-path "$1/db" delete; sed -i "/^$2\t/d" "$1/apps"', "sh", dir, c.id])
         all = all.filter(x => x !== c)
     }
     function clear() {                  // the file itself, so that nothing lingers in it
-        Quickshell.execDetached(["rm", "-rf", dir + "/db", dir + "/thumbs"])
+        Quickshell.execDetached(["rm", "-rf", dir + "/db", dir + "/apps", dir + "/thumbs"])
         all = []; sure = false
     }
 }

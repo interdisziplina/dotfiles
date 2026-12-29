@@ -119,10 +119,10 @@ Singleton {
         const out = [
             act("show", 0xF0770, "Show in folder", p.where, ["reveal", "directory", "locate"], () => Sys.launch(showCommand(p))),
             act("path", 0xF0337, "Copy path", "as text", ["clipboard", "location"], () => {
-                Sys.launch("wl-copy -- " + quote(p.path)); copied("Path")
+                Clips.copy("wl-copy -- " + quote(p.path)); copied("Path")
             }),
             act("copy", 0xF018F, p.folder ? "Copy folder" : "Copy file", "to paste elsewhere", ["clipboard"], () => {
-                Sys.launch("printf '%s\\r\\n' " + quote(uriOf(p)) + " | wl-copy --type text/uri-list"); copied(p.folder ? "Folder" : "File")
+                Clips.copy("printf '%s\\r\\n' " + quote(uriOf(p)) + " | wl-copy --type text/uri-list"); copied(p.folder ? "Folder" : "File")
             })
         ]
         // A folder has kitty among its apps already
