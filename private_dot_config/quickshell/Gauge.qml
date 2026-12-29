@@ -9,6 +9,7 @@ Item {
     property string label
     property real value: 0
     property bool train: false          // one runs at the end of the coloured part
+    property real veil: 1               // fades icon and label, to change them unseen
     property real reserve: 0            // room for something at the right when wide
     property color line: Theme.lineA
     property int cell: 60
@@ -52,6 +53,7 @@ Item {
         Text {
             id: icon
             y: 8
+            opacity: root.veil
             text: Theme.glyph(root.glyph)
             color: root.alarm ? "#ffffff" : root.accented ? root.accent : root.mode === "wide" ? Theme.text : Theme.soft
             font { family: Theme.glyphFont; pixelSize: 15 }
@@ -62,8 +64,9 @@ Item {
             text: root.label
             elide: Text.ElideRight
             color: root.alarm ? "#ffffff" : root.accented ? root.accent : Theme.text
-            opacity: root.mode === "normal" ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 160 } }
+            property real shown: root.mode === "normal" ? 1 : 0
+            Behavior on shown { NumberAnimation { duration: 160 } }
+            opacity: shown * root.veil
             font { family: Theme.font; pixelSize: 12; weight: Font.Medium; features: { "tnum": 1 } }
         }
         Column {

@@ -52,9 +52,20 @@ Item {
         G {
             id: net
             expandable: true
-            glyph: Sys.wired ? 0xF0200 : Sys.online ? 0xF05A9 : 0xF05AA
-            label: Sys.online ? Sys.signalPercent + "%" : "off"
-            value: Sys.signalPercent
+            // A big download or upload takes the place of the signal while it lasts
+            property string rush: ""
+            property real filled: rush ? 100 * Math.min(1, Sys.rushRate / Sys.rushTop) : Sys.signalPercent
+            Behavior on filled { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+            Connections { target: Sys; function onRushChanged() { change.restart() } }
+            SequentialAnimation {
+                id: change
+                NumberAnimation { target: net; property: "veil"; to: 0; duration: 140 }
+                ScriptAction { script: net.rush = Sys.rush }
+                NumberAnimation { target: net; property: "veil"; to: 1; duration: 200 }
+            }
+            glyph: rush === "down" ? 0xF01DA : rush === "up" ? 0xF0552 : Sys.wired ? 0xF0200 : Sys.online ? 0xF05A9 : 0xF05AA
+            label: rush ? Sys.shortRate(Sys.rushRate) : Sys.online ? Sys.signalPercent + "%" : "off"
+            value: filled
             detail1: Sys.netName
             detail2: Sys.online ? "↓ " + Sys.rate(Sys.rxRate) + "   ↑ " + Sys.rate(Sys.txRate) + "   " + Sys.ip : "Click to connect"
             line: Sys.online ? Theme.tint(pos, Theme.lineA) : Theme.red

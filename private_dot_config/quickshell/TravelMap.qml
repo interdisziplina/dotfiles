@@ -45,7 +45,7 @@ Item {
             required property int index
             readonly property real share: root.log.most > 0 ? (root.log.t[index + 1] ?? 0) / root.log.most : 0
             readonly property real t: 0.05 + 0.92 * x / root.width
-            property real size: share > 0 ? 9 + 15 * Math.sqrt(share) : 6     // by area
+            property real size: share > 0 ? 8 + 11 * Math.sqrt(share) : 6     // by area
             Behavior on size { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
             x: root.stopX(index); y: 49
             Rectangle {

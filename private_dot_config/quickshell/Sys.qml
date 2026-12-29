@@ -55,7 +55,7 @@ Singleton {
     Timer {
         interval: UPower.onBattery ? 10000 : 4000
         running: true; repeat: true; triggeredOnStart: true
-        onTriggered: { statFile.reload(); memFile.reload() }
+        onTriggered: { statFile.reload(); memFile.reload(); if (root.detail !== "net" && root.rush === "") netFile.reload() }
     }
     FileView {
         id: statFile
@@ -200,6 +200,7 @@ Singleton {
         return d ? d + "d " + h + "h" : h ? h + "h " + m + "m" : m + "m"
     }
     function gib(k) { const g = k / 1048576; return g < 100 ? g.toFixed(1) : Math.round(g).toString() }
+    function shortRate(b) { const m = b / 1e6; return m >= 1000 ? (m / 1000).toFixed(1) + "G" : m >= 10 ? Math.round(m) + "M" : m.toFixed(1) + "M" }
     function rate(b) { return b >= 1e6 ? (b / 1e6).toFixed(1) + " MB/s" : Math.round(b / 1e3) + " kB/s" }
 
     readonly property string netDevice: {
@@ -207,7 +208,7 @@ Singleton {
         return d?.name ?? ""
     }
     onDetailChanged: {
-        if (detail === "net") { lastNet = null; rxRate = 0; txRate = 0; ipProc.running = true }
+        if (detail === "net") { if (rush === "") { lastNet = null; rxRate = 0; txRate = 0 } ipProc.running = true }
         if (detail === "mem") memFile.reload()
         if (detail === "disk") df.running = true
     }
@@ -219,17 +220,49 @@ Singleton {
             else { uptimeFile.reload(); loadFile.reload(); if (tempFile.path != "") tempFile.reload() }
         }
     }
+    // ---- rush hour: a big download or upload, shown in place of the signal ----
+    // It has to last a few seconds, as videos load in short bursts, and it stays a
+    // little after it is over. Read along with cpu and memory, more often only meanwhile.
+    readonly property real rushDown: 5e6        // bytes per second
+    readonly property real rushUp: 2e6
+    property string rush: ""            // "", "down" or "up"
+    property real rushSince: 0
+    property real rushLast: 0
+    property real rushTop: 1            // the fastest this time, fills the gauge
+    readonly property real rushRate: rush === "up" ? txRate : rxRate
+    function watchRush(now, before) {
+        const down = rxRate / rushDown, up = txRate / rushUp, most = Math.max(down, up)
+        if (now > 0 && most >= (rush === "" ? 1 : 0.5)) {
+            if (rushSince === 0) rushSince = before
+            rushLast = now
+            if (now - rushSince >= 6000) {
+                const way = up > down ? "up" : "down"
+                if (rush !== way) { rushTop = 1; rush = way }
+                rushTop = Math.max(rushTop, rushRate)
+            }
+        } else {
+            rushSince = 0
+            if (rush !== "" && Date.now() - rushLast > 8000) rush = ""
+        }
+    }
+    Timer {
+        interval: 2000; repeat: true
+        running: root.rush !== "" && root.detail !== "net"
+        onTriggered: netFile.reload()
+    }
     FileView {
         id: netFile
         path: "/proc/net/dev"
         onLoaded: {
             const row = text().split("\n").find(l => l.trim().startsWith(root.netDevice + ":"))
-            if (!row || root.detail !== "net") return
+            if (!row) { root.lastNet = null; root.watchRush(0, 0); return }
             const f = row.split(":")[1].trim().split(/\s+/).map(Number)
-            const now = { t: Date.now(), rx: f[0], tx: f[8] }, old = root.lastNet
+            const now = { t: Date.now(), rx: f[0], tx: f[8], dev: root.netDevice }
+            const old = root.lastNet?.dev === now.dev ? root.lastNet : null
             if (old && now.t - old.t > 200) {
                 root.rxRate = 1000 * (now.rx - old.rx) / (now.t - old.t)
                 root.txRate = 1000 * (now.tx - old.tx) / (now.t - old.t)
+                root.watchRush(now.t, old.t)
             }
             if (!old || now.t - old.t > 200) root.lastNet = now
         }

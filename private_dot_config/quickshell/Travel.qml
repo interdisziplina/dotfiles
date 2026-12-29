@@ -1,6 +1,7 @@
 pragma Singleton
 // The travel log: how long each workspace was the current one, by day, and how
-// many trips there were between them. No titles, no apps. Kept in the state
+// many trips there were between them. Time away, locked or suspended does not
+// count. No titles, no apps. Kept in the state
 // folder, outside the dotfiles; the calendar shows it (TravelMap.qml).
 import QtQuick
 import Quickshell
@@ -14,26 +15,43 @@ Singleton {
     readonly property int nap: 180      // seconds without a key or the mouse: away
     property var days: ({})             // "2026-12-29" -> { t: { workspace: seconds }, n: trips }
     property int here: 0                // where we have been
-    property real since: 0              // since when, 0 while away
+    property real since: 0              // booked up to here
+    property bool away: false           // no input for a while
+    property bool locked: false         // looked up every minute
+    property var recent: []             // the last few bookings, to take back
     property bool dirty: false
 
     function key(date) { return Qt.formatDate(date, "yyyy-MM-dd") }
-    // Book the time since the last call. The minute clock calls too, so anything
-    // much longer than a minute was spent suspended.
-    function book(until) {
-        const s = Math.min(75, (until - since) / 1000)
-        if (since > 0 && here > 0 && s > 0) add(here, s, 0)
-        since = until
+    // Book the time since the last call. The minute clock calls too, so a longer gap
+    // was spent suspended (or is a jump of the clock) and does not count.
+    function book() {
+        const now = Date.now(), s = (now - since) / 1000
+        since = now
+        if (away || locked || here <= 0 || s <= 0 || s > 75) return
+        add(here, s, 0)
+        recent = recent.filter(b => b.to > now - 1000 * (nap + 75)).concat([{ to: now, s: s, ws: here, day: key(new Date()) }])
     }
-    function add(ws, seconds, trips) {
-        const k = key(new Date()), old = days[k] ?? { t: {}, n: 0 }
-        const t = Object.assign({}, old.t, { [ws]: Math.round(10 * ((old.t[ws] ?? 0) + seconds)) / 10 })
+    // Take back what was booked after that moment
+    function unbook(after) {
+        for (const b of recent) {
+            const s = Math.min(b.s, (b.to - after) / 1000)
+            if (s > 0) add(b.ws, -s, 0, b.day)
+        }
+        recent = []
+    }
+    function tick(isLocked) {
+        if (isLocked && !locked) { locked = true; since = Date.now() }     // less than a minute lost
+        else { book(); locked = isLocked }
+    }
+    function add(ws, seconds, trips, day) {
+        const k = day ?? key(new Date()), old = days[k] ?? { t: {}, n: 0 }
+        const t = Object.assign({}, old.t, { [ws]: Math.max(0, Math.round(10 * ((old.t[ws] ?? 0) + seconds)) / 10) })
         days = Object.assign({}, days, { [k]: { t: t, n: old.n + trips } })
         dirty = true
     }
     onCurrentChanged: {
         if (current <= 0) return        // between two, or a special one on top
-        book(Date.now())
+        book()
         if (here > 0 && here !== current) add(current, 0, 1)
         here = current
     }
@@ -41,20 +59,23 @@ Singleton {
         id: clock
         precision: SystemClock.Minutes
         onDateChanged: {
-            if (root.since > 0) root.book(Date.now())
+            if (!root.away) lock.running = true
             if (root.dirty && clock.minutes % 5 === 0) root.save()
         }
+    }
+    Process {
+        id: lock
+        command: ["hyprctl", "locked"]
+        stdout: StdioCollector { onStreamFinished: root.tick(text.trim() === "true") }
     }
     IdleMonitor {
         timeout: root.nap
         respectInhibitors: true         // a film is not idling
         onIsIdleChanged: {
-            if (!isIdle) { root.since = Date.now(); return }
-            // The nap itself has been booked already; take it back
-            root.book(Date.now())
-            root.since = 0
-            const k = root.key(new Date()), was = root.days[k]?.t[root.here] ?? 0
-            root.add(root.here, -Math.min(was, root.nap), 0)
+            root.book()
+            root.away = isIdle
+            if (!isIdle) return
+            root.unbook(Date.now() - 1000 * root.nap)
             root.save()
         }
     }
