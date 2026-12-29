@@ -5,12 +5,13 @@ import Quickshell.Widgets
 Item {
     id: root
     property alias list: list
+    property string calm: ""            // said when nothing was missed
     height: 44 + (list.count > 0 ? list.height + 12 : 0)
 
     Rectangle { x: 16; width: parent.width - 32; height: 1; color: Theme.platform }
     Text {
         x: 24; y: 14
-        text: list.count === 0 ? "Nothing missed" : list.count + " missed"
+        text: list.count === 0 ? calm : list.count + " missed"
         color: list.count === 0 ? Theme.soft : Theme.text
         font { family: Theme.font; pixelSize: 13; weight: Font.DemiBold }
     }

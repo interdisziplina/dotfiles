@@ -140,7 +140,7 @@ Singleton {
         onTriggered: {
             const total = keep.timerTotal
             root.setTimer(0)
-            root.rung = Notes.post({ app: "Timer", glyph: Theme.glyph(0xF051B), summary: "Time is up", body: "Your " + root.span(total) + " timer has ended." })
+            root.rung = Notes.post({ app: "Timer", glyph: Theme.glyph(0xF051B), summary: Lines.pick("timer"), body: "Your " + root.span(total) + " timer has ended." })
             if (!Notes.dnd) Quickshell.execDetached(["pw-play", "--volume=0.5", "/usr/share/sounds/freedesktop/stereo/complete.oga"])
         }
     }

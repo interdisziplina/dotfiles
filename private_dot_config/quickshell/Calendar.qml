@@ -7,7 +7,7 @@ PopupWindow {
     property int offset: 0
     readonly property date first: new Date(today.getFullYear(), today.getMonth() + offset, 1)
     readonly property int lead: (first.getDay() + 6) % 7    // weeks start on Monday
-    onVisibleChanged: if (visible) offset = 0
+    onVisibleChanged: if (visible) { offset = 0; notes.calm = Lines.pick("calm") }
 
     implicitWidth: 300; implicitHeight: 264 + notes.height
     color: "transparent"

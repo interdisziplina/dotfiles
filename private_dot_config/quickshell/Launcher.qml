@@ -29,6 +29,8 @@ PanelWindow {
     // ---- changing: which app to open a file or folder with ----
     property bool changing: false
     property var ticket: null           // the file or folder; stays until the next one, for the way back
+    property string greeting: ""
+    property string hint: ""
     property string mainText: ""
     property string lineText: ""
     property real leg: changing ? 1 : 0
@@ -36,6 +38,7 @@ PanelWindow {
     function change() {
         const p = main.results[main.selected]
         if (changing || !p?.place) return
+        hint = Lines.pick("change")
         ticket = p; lineText = ""; lines.selected = 0
         changing = true
         input.text = ""
@@ -70,6 +73,7 @@ PanelWindow {
         changing = false; ticket = null; mainText = ""; lineText = ""
         input.text = ""; main.selected = 0; target = null
         Places.refresh()
+        greeting = Lines.pick("where")
         open = true
         input.forceActiveFocus()
     }
@@ -170,7 +174,8 @@ PanelWindow {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: input.text === ""
-                text: win.changing ? "Open with…" : "Where to?"
+                width: parent.width; elide: Text.ElideRight
+                text: win.changing ? win.hint : win.greeting
                 color: Theme.faint
                 font: input.font
             }
@@ -234,9 +239,11 @@ PanelWindow {
             opacity: Math.max(0, (win.leg - 0.4) / 0.6); x: 60 * (1 - win.leg)
         }
         Text {
+            readonly property string kind: win.mainText.startsWith("/") && !win.changing ? "forgotten" : "lost"
+            readonly property string say: visible ? Lines.pick(kind) : ""   // a new one each time, not at every letter
             visible: win.results.length === 0
             x: 58; y: win.firstRow + 10
-            text: win.mainText.startsWith("/") && !win.changing ? "Nothing used recently by that name" : "No service to this destination"
+            text: say
             color: Theme.soft
             font { family: Theme.font; pixelSize: 14 }
         }
