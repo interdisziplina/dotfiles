@@ -20,6 +20,7 @@ Item {
     }
     // The first takes a moment, so that passing by opens nothing; then they follow at once
     function look(g) { candidate = g; if (wide) wide = g; else dwell.restart() }
+    onGaugesChanged: if ((wide ?? candidate) && !gauges.includes(wide ?? candidate)) { dwell.stop(); reset() }     // the player has quit
     function reset() { wide = null; candidate = null }
 
     // Volume and brightness have nothing more to say, so they neither open nor close anything.

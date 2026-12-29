@@ -132,8 +132,9 @@ Singleton {
         copy(db + " decode " + c.id + " | wl-copy" + (c.type ? " --type " + c.type : ""))
         Notes.post({ app: "Launcher", glyph: Theme.glyph(0xF014C), summary: "Copied again", total: 3, through: false })
     }
+    // Forget it, for good: scrub.py wipes what cliphist leaves behind in the file
     function remove(c) {
-        Quickshell.execDetached(["sh", "-c", 'printf "%s\\t\\n" "$2" | cliphist -db-path "$1/db" delete; sed -i "/^$2\t/d" "$1/apps"', "sh", dir, c.id])
+        Quickshell.execDetached(["sh", "-c", 'printf "%s\\t\\n" "$2" | cliphist -db-path "$1/db" delete; sed -i "/^$2\t/d" "$1/apps"; exec "$3" "$1/db"', "sh", dir, c.id, Quickshell.shellDir + "/scrub.py"])
         all = all.filter(x => x !== c)
     }
     function clear() {                  // the file itself, so that nothing lingers in it

@@ -71,21 +71,47 @@ Singleton {
         // -D: by default it captures only when something moves, and then also notices
         // "stop" only at the next movement. The Intel GPU's node can change between
         // boots, and its stable name has colons, which ffmpeg cannot digest.
-        // setpriv: if the bar dies, the recording is finished, not left running
-        rec.command = ["sh", "-c", 'mkdir -p "$1" && shift && exec setpriv --pdeathsig INT wf-recorder -D -r 30 -c h264_vaapi -d "$(readlink -f /dev/dri/by-path/pci-0000:00:02.0-render)" "$@"', "sh", dir].concat(args)
+        // The shell stands between the bar and wf-recorder. On a reload Quickshell kills
+        // its programs outright, which would leave a file without an end, unplayable. This
+        // way only the shell is killed, and setpriv has wf-recorder told to finish as soon
+        // as its parent is gone, whatever the reason; env: even with nobody reading its
+        // messages any more. The first setpriv ends the shell should the bar itself die.
+        rec.command = ["setpriv", "--pdeathsig", "KILL", "sh", "-c", `mkdir -p "$1" && shift || exit
+            trap 'kill -INT $child' INT
+            env --default-signal=INT --ignore-signal=PIPE setpriv --pdeathsig INT wf-recorder -D -r 30 -c h264_vaapi -d "$(readlink -f /dev/dri/by-path/pci-0000:00:02.0-render)" "$@" &
+            child=$!
+            wait $child; code=$?
+            while kill -0 $child 2>/dev/null; do wait $child; code=$?; done
+            exit $code`, "sh", dir].concat(args)
+        keep.file = file
         rec.running = true
     }
+    // Told after a reload, as the one who started it is no longer there to say so
+    PersistentProperties {
+        id: keep
+        reloadableId: "metro-recorder"
+        property string file: ""
+        onReloaded: {
+            if (!file) return
+            const path = file
+            file = ""
+            Notes.post({ app: "Recording", glyph: Theme.glyph(0xF044A), total: 0, summary: "Recording ended",
+                         body: "The bar was reloaded. What was recorded until then is saved.", run: () => root.show(path) })
+        }
+    }
+    function show(path) { Sys.launch("nemo " + Apps.quote(path)) }
     Process {
         id: rec
         stderr: SplitParser { onRead: line => { if (line.trim()) root.problem = line.trim() } }
         onExited: code => {
             const path = root.file, ok = code === 0
             root.stopping = false
+            keep.file = ""
             Notes.post({
                 app: "Recording", glyph: Theme.glyph(0xF044A), total: ok ? 8 : 0,
                 summary: ok ? "Recording saved" : "Recording failed",
                 body: ok ? "Click to show it in the folder" : root.problem.replace(/[<>&]/g, " "),
-                run: ok ? () => Sys.launch("nemo '" + path.replace(/'/g, "'\\''") + "'") : null
+                run: ok ? () => root.show(path) : null
             })
         }
     }

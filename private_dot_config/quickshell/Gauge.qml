@@ -61,7 +61,7 @@ Item {
         Text {
             x: icon.width + 4; y: 9
             width: Math.max(0, root.cell - icon.width - 11)
-            text: root.label
+            text: root.label; textFormat: Text.PlainText      // may be a song title, set by any website
             elide: Text.ElideRight
             color: root.alarm ? "#ffffff" : root.accented ? root.accent : Theme.text
             property real shown: root.mode === "normal" ? 1 : 0

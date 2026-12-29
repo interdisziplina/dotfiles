@@ -49,6 +49,7 @@ Singleton {
         const k = day ?? key(new Date()), old = days[k] ?? { t: {}, n: 0 }
         const t = Object.assign({}, old.t, { [ws]: Math.max(0, Math.round(10 * ((old.t[ws] ?? 0) + seconds)) / 10) })
         days = Object.assign({}, days, { [k]: { t: t, n: old.n + trips } })
+        keep.days = JSON.stringify(days)
         dirty = true
     }
     onCurrentChanged: {
@@ -88,10 +89,37 @@ Singleton {
         path: Apps.stateDir + "/metro-travel.json"
         blockLoading: true
         blockWrites: true
+        atomicWrites: true              // the old file stays until the new one is complete
         printErrors: false
     }
+    // Between two saves: carries the log over a reload, where the file may be minutes old
+    PersistentProperties {
+        id: keep
+        reloadableId: "metro-travel"
+        property string days: ""
+        onReloaded: {
+            const d = root.parse(days)
+            if (d.whole && days) { root.days = d.days; root.dirty = true }
+        }
+    }
+    // Text -> the days that make sense, and whether that was all of it
+    function parse(text) {
+        const out = {}
+        let whole = true, all = {}
+        try { all = JSON.parse(text || "{}") } catch (e) { whole = false }
+        if (all === null || typeof all !== "object" || Array.isArray(all)) { all = {}; whole = false }
+        for (const k in all) {
+            const d = all[k]
+            if (/^\d{4}-\d\d-\d\d$/.test(k) && Number.isFinite(d?.n) && d.t && typeof d.t === "object" && Object.values(d.t).every(Number.isFinite)) out[k] = d
+            else whole = false
+        }
+        return { days: out, whole: whole }
+    }
     Component.onCompleted: {
-        try { days = JSON.parse(file.text()) } catch (e) {}
+        const d = parse(file.text())
+        days = d.days
+        // Damaged: put it aside before the next save writes over it
+        if (!d.whole) Quickshell.execDetached(["cp", "--backup=numbered", file.path, file.path + ".damaged"])
         here = Math.max(0, current)
         since = Date.now()
     }

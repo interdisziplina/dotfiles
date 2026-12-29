@@ -80,7 +80,7 @@ Singleton {
         return saved.from <= saved.to ? m >= saved.from && m < saved.to : m >= saved.from || m < saved.to
     }
     function followClock() {
-        if (dark === keep.dark) return
+        if (!saved.auto || dark === keep.dark) return      // without a timetable nothing changes by itself
         keep.dark = dark
         keep.night = dark
     }
@@ -88,7 +88,12 @@ Singleton {
     onDarkChanged: followClock()
     PersistentProperties { reloadableId: "metro-modes-ready"; onLoaded: root.followClock() }
     function setNight(on) { keep.night = on }
-    function setAuto(on) { saved.auto = on; save.restart() }
+    // Switched off, everything stays as it is; switched on, the timetable counts at once
+    function setAuto(on) {
+        saved.auto = on
+        if (on) { keep.dark = dark; keep.night = dark }
+        save.restart()
+    }
     function hhmm(m) { return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0") }
     // which: "from" or "to"
     function shift(which, later) {      // half an hour at a time

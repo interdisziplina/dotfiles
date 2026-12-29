@@ -11,6 +11,7 @@ import Quickshell.Networking
 import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
+import Quickshell.Wayland
 
 Singleton {
     id: root
@@ -44,6 +45,14 @@ Singleton {
         return ""
     }
 
+    // ---- is anybody looking? ----
+    // After six minutes without a key or the mouse hypridle locks the screen, so nobody
+    // sees the gauges: their timers rest, and start with a fresh reading on the first
+    // movement. Not while staying awake, as then the bar remains in view.
+    readonly property bool watched: Modes.awake || !idle.isIdle
+    IdleMonitor { id: idle; timeout: 360; respectInhibitors: true }
+    onWatchedChanged: if (watched) { lastTotal = 0; lastNet = null }     // no averages over the time away
+
     // ---- cpu / memory ----
     property int cpu: 0                 // percent, as all the figures without a unit
     property int mem: 0
@@ -55,7 +64,7 @@ Singleton {
 
     Timer {
         interval: UPower.onBattery ? 10000 : 4000
-        running: true; repeat: true; triggeredOnStart: true
+        running: root.watched; repeat: true; triggeredOnStart: true
         onTriggered: { statFile.reload(); memFile.reload(); if (root.detail !== "net" && root.rush === "") netFile.reload() }
     }
     FileView {
@@ -94,7 +103,7 @@ Singleton {
             root.disk = parseInt(f[0]) || 0; root.diskTotalK = Number(f[1]); root.diskFreeK = Number(f[2])
         } }
     }
-    Timer { interval: 300000; running: true; repeat: true; triggeredOnStart: true; onTriggered: df.running = true }
+    Timer { interval: 300000; running: root.watched; repeat: true; triggeredOnStart: true; onTriggered: df.running = true }
 
     // ---- brightness (udev tells us when it changes) ----
     readonly property string backlight: "/sys/class/backlight/intel_backlight/"
@@ -221,7 +230,7 @@ Singleton {
     }
     Timer {
         interval: 1000; repeat: true; triggeredOnStart: true
-        running: root.detail === "cpu" || root.detail === "net"
+        running: root.watched && (root.detail === "cpu" || root.detail === "net")
         onTriggered: {
             if (root.detail === "net") netFile.reload()
             else { uptimeFile.reload(); loadFile.reload(); if (tempFile.path != "") tempFile.reload() }
@@ -257,7 +266,7 @@ Singleton {
     }
     Timer {
         interval: 2000; repeat: true
-        running: root.rush !== "" && root.detail !== "net"
+        running: root.rush !== "" && root.detail !== "net" && root.watched
         onTriggered: netFile.reload()
     }
     FileView {

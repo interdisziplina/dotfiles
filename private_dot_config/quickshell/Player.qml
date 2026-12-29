@@ -7,13 +7,14 @@ Gauge {
     readonly property var player: Sys.player
     readonly property bool playing: player?.isPlaying ?? false
     readonly property real length: player?.lengthSupported ? player.length : 0
-    readonly property bool timed: length > 0 && (player?.positionSupported ?? false)
+    // Endless streams may give an absurd length; anything beyond two days has none
+    readonly property bool timed: length > 0 && length < 172800 && (player?.positionSupported ?? false)
     // Not announced by the player, so it is asked: just often enough to move the
     // train by one pixel, and every second while the time is shown.
     readonly property real at: timed ? Math.max(0, Math.min(length, player.position)) : 0
     Timer {
         running: root.playing && root.timed && root.visible
-        interval: root.mode === "wide" ? 1000 : Math.max(1000, 1000 * root.length / root.width)
+        interval: root.mode === "wide" ? 1000 : Math.max(1000, Math.min(60000, 1000 * root.length / Math.max(1, root.width)))
         repeat: true
         onTriggered: root.player.positionChanged()
     }

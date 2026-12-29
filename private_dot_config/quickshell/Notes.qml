@@ -16,7 +16,12 @@ Singleton {
     //   arrives -> show -> popups -> leave -> miss (time ran out) or discard (dismissed)
     property var popups: []             // newest first, including those animating out
     property var missed: []             // newest first, 30 at most; listed under the calendar
-    property bool dnd: false            // "Quiet": everything but urgent ones goes straight to missed
+    property alias dnd: keep.dnd        // "Quiet": everything but urgent ones goes straight to missed
+    PersistentProperties {              // survives a reload, not a restart
+        id: keep
+        reloadableId: "metro-notes"
+        property bool dnd: false
+    }
     readonly property var standing: popups.filter(e => !e.leaving)
     readonly property bool critical: standing.some(e => e.critical || e.through)   // may cover fullscreen windows
     property var screen: null           // the one in use when the first card came

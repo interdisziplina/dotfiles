@@ -280,7 +280,7 @@ PanelWindow {
             Text {
                 anchors.horizontalCenter: dateRow.horizontalCenter
                 y: 10
-                text: Modes.summary
+                text: Modes.summary; textFormat: Text.PlainText
                 color: Theme.text
                 opacity: terminus.telling ? 1 : 0
                 visible: opacity > 0

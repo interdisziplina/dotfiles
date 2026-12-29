@@ -39,7 +39,7 @@ and `Centre`, which move to the screen where they are needed.
 | `Apps.qml` | installed apps, how often each is started, search and ranking, all launcher results together |
 | `Places.qml`, `places.py` | recent files and folders, which apps open them, file actions |
 | `Calc.qml` | sums and conversions, reckoned by `qalc` |
-| `Clips.qml`, `clips.sh` | clipboard history, kept by `cliphist` in memory |
+| `Clips.qml`, `clips.sh`, `scrub.py` | clipboard history, kept by `cliphist` in memory; `scrub.py` wipes deleted entries |
 | `Recorder.qml`, `windows.jq` | screen recording with `wf-recorder` |
 | `Travel.qml` | the travel log: time per workspace and day |
 | `Theme.qml` | palettes, colour functions, measurements, fonts; also writes the lock screen's colours |
@@ -86,8 +86,10 @@ Nothing personal lies in this folder.
 | `$XDG_RUNTIME_DIR/metro-clips-*/` | the clipboard history: in memory, gone after a restart |
 | `~/Videos/Recordings/` | screen recordings |
 
-Notifications are never written to disk. Timer, stay awake and night light survive a reload
-of the bar, not a restart (`PersistentProperties` in `Modes.qml`).
+Notifications are never written to disk. Timer, stay awake, night light and Quiet survive a
+reload of the bar, not a restart (`PersistentProperties`). A travel log that cannot be read is
+put aside as `metro-travel.json.damaged`, and a recording is finished properly when the bar
+reloads.
 
 ## What runs when
 
@@ -103,7 +105,8 @@ of the bar, not a restart (`PersistentProperties` in `Modes.qml`).
 | Clipboard | `wl-paste` waits for the next copy |
 | Brightness | `udevadm` waits for the next change |
 
-Recent files, clipboard entries and sums are looked up only while the launcher is open.
+CPU, memory, network and disk rest after six minutes without input, when the screen is locked,
+unless "Awake" is on. Recent files, clipboard entries and sums are looked up only while the launcher is open.
 
 ## Programs it uses
 
@@ -117,18 +120,20 @@ path in `Sys.qml`, and the first lines of `shell.qml`, which keep the NVIDIA car
 
 ## Changing something
 
-The bar reloads by itself when a file is saved. If the new version has an error, the old one
-keeps running and `qs log` says why. Some things to know:
+The bar reloads by itself when a file is saved with a change. If the new version has an error,
+the old one keeps running, recordings included, and `qs log` says why; only `qs ipc` gets no
+answer until the file is repaired. Some things to know:
 
 - **New files first.** Copy a new file here before saving the file that uses it, else the
-  reload may miss it; `touch shell.qml` reloads once more.
+  reload may miss it. Saving any further change reloads once more (`touch` alone does not).
 - **No new inline components** (`component X: …`) in a running bar: hot reload cannot take
   them. Give them a file of their own.
 - **Start programs with `Sys.launch`.** Hyprland then spawns them; started from the bar they
   would inherit its environment, which hides the NVIDIA card. `execDetached` is for small helpers.
 - **Quote everything** that goes into a shell command with `Apps.quote`: file names, answers,
   anything not written here.
-- **Foreign text is plain text.** Set `textFormat: Text.PlainText`. Only notification bodies may
+- **Foreign text is plain text**, song titles included. Otherwise it could load pictures from the
+  internet. Set `textFormat: Text.PlainText`. Only notification bodies may
   carry simple markup, after `Entry.clean`.
 - **Focus a window with `Sys.focusWindow`.** Hyprland answers `activate()` only by marking it urgent.
 - **Icon and app lookups** must mention `DesktopEntries.applications.values.length`, or they are

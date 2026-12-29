@@ -94,7 +94,7 @@ Item {
         }
         Text {
             x: 36; anchors.verticalCenter: parent.verticalCenter
-            text: root.label
+            text: root.label; textFormat: Text.PlainText
             color: root.fg
             opacity: root.mode === "normal" ? 1 : 0
             visible: opacity > 0
@@ -135,7 +135,7 @@ Item {
                         Text {
                             id: chipText
                             anchors.centerIn: parent
-                            text: chip.modelData.t
+                            text: chip.modelData.t; textFormat: Text.PlainText
                             color: !chip.modelData.on ? root.fg : root.on ? Theme.trainA : Theme.ink
                             font { family: Theme.font; pixelSize: 11; weight: Font.Medium }
                         }

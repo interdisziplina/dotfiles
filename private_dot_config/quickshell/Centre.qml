@@ -295,23 +295,36 @@ PanelWindow {
                         model: [
                             { g: 0xF04B2, t: "Suspend", c: "systemctl suspend" },
                             { g: 0xF0717, t: "Hibernate", c: "systemctl hibernate" },
-                            { g: 0xF0709, t: "Reboot", c: "systemctl reboot" },
-                            { g: 0xF0425, t: "Shut down", c: "systemctl poweroff" }
+                            { g: 0xF0709, t: "Reboot", c: "systemctl reboot", ask: true },
+                            { g: 0xF0425, t: "Shut down", c: "systemctl poweroff", ask: true }
                         ]
                         Item {
                             id: exit
                             required property var modelData
                             width: power.width / 4; height: 54
+                            // What closes every program takes a second click, and not a double one
+                            property real asked: 0      // when the first came, 0 = not yet
+                            readonly property bool sure: asked > 0
+                            function press() {
+                                if (modelData.ask && !sure) { asked = Date.now(); doubt.restart(); return }
+                                if (modelData.ask && Date.now() - asked < 500) return
+                                asked = 0
+                                Modes.open = false
+                                Sys.launch(modelData.c)
+                            }
+                            Timer { id: doubt; interval: 4000; onTriggered: exit.asked = 0 }
+                            Connections { target: Modes; function onOpenChanged() { exit.asked = 0 } }
                             Rectangle {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 width: 36; height: 36; radius: 18
-                                color: Theme.platform
-                                border { width: 1.5; color: exitArea.containsMouse ? Theme.amber : Theme.ring }
+                                color: exit.sure ? Theme.amber : Theme.platform
+                                Behavior on color { ColorAnimation { duration: 160 } }
+                                border { width: 1.5; color: exitArea.containsMouse || exit.sure ? Theme.amber : Theme.ring }
                                 Behavior on border.color { ColorAnimation { duration: 160 } }
                                 Text {
                                     anchors.centerIn: parent
                                     text: Theme.glyph(exit.modelData.g)
-                                    color: exitArea.containsMouse ? Theme.amber : Theme.soft
+                                    color: exit.sure ? Theme.ink : exitArea.containsMouse ? Theme.amber : Theme.soft
                                     Behavior on color { ColorAnimation { duration: 160 } }
                                     font { family: Theme.glyphFont; pixelSize: 17 }
                                 }
@@ -319,8 +332,8 @@ PanelWindow {
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 y: 40
-                                text: exit.modelData.t
-                                color: Theme.soft
+                                text: exit.sure ? "Really?" : exit.modelData.t
+                                color: exit.sure ? Theme.amber : Theme.soft
                                 font { family: Theme.font; pixelSize: 11; weight: Font.Medium }
                             }
                             MouseArea {
@@ -328,7 +341,8 @@ PanelWindow {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: { Modes.open = false; Sys.launch(exit.modelData.c) }
+                                onClicked: exit.press()
+                                onExited: exit.asked = 0
                             }
                         }
                     }
