@@ -123,7 +123,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: pulled ? Qt.ClosedHandCursor : Qt.PointingHandCursor
-                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton     // the right one only so that it does not share by mistake
                     property bool pulled: false
                     property point grip         // where it was pressed
                     onPressed: e => { pulled = false; grip = Qt.point(e.x, e.y) }
@@ -142,7 +142,7 @@ Item {
                     onClicked: e => {
                         if (pulled) return
                         if (e.button === Qt.MiddleButton) win.modelData.wayland?.close()
-                        else Sys.focusWindow(win.modelData)
+                        else if (e.button === Qt.LeftButton) Sys.focusWindow(win.modelData)
                     }
                 }
             }

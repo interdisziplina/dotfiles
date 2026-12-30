@@ -104,7 +104,12 @@ Singleton {
         stdout: StdioCollector { onStreamFinished: {
             let list
             try { list = JSON.parse(text) } catch (e) { return }
+            const was = root.mode
             if (JSON.stringify(list.map(root.gist)) !== JSON.stringify(root.all.map(root.gist))) root.all = list
+            // Rules belong to the socket, so what was meant for one monitor must not wait for the next
+            const left = !root.several && (was === "laptop" || was === "mirror")
+            const stray = !Sharing.active && Sharing.phase === "off" && list.some(m => m.x >= Sharing.far) && root.tries++ < 3
+            if (left || stray) { act.exec(["hyprctl", "reload"]); return }
             if (!act.running) root.apply()
         } }
     }

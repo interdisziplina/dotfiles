@@ -210,7 +210,7 @@ PanelWindow {
                         pos: switches.pos
                         glyph: on ? 0xF037A : 0xF0379
                         label: "Screens"
-                        detail: Sharing.active ? "Sharing workspace " + Sharing.ws : Displays.names
+                        detail: Sharing.active ? "Sharing workspace " + Sharing.ws + " · awake" : Displays.names
                         on: Displays.mode !== "extend" || Sharing.active
                         onToggled: if (on) Displays.choose("extend")
                         choices: [["Extend", "extend"], ["Mirror", "mirror"], ["Laptop", "laptop"], ["External", "external"]]
@@ -310,13 +310,14 @@ PanelWindow {
                         model: [
                             { g: 0xF04B2, t: "Suspend", c: "systemctl suspend" },
                             { g: 0xF0717, t: "Hibernate", c: "systemctl hibernate" },
+                            { g: 0xF0343, t: "Log out", c: "hyprctl dispatch 'hl.dsp.exit()'", ask: true },
                             { g: 0xF0709, t: "Reboot", c: "systemctl reboot", ask: true },
                             { g: 0xF0425, t: "Shut down", c: "systemctl poweroff", ask: true }
                         ]
                         Item {
                             id: exit
                             required property var modelData
-                            width: power.width / 4; height: 54
+                            width: power.width / 5; height: 54
                             // What closes every program takes a second click, and not a double one
                             property real asked: 0      // when the first came, 0 = not yet
                             readonly property bool sure: asked > 0

@@ -78,7 +78,7 @@ PanelWindow {
     Binding { target: Sys; property: "launching"; value: win.open ? win.screen?.name ?? "" : "" }
     function toggle() {
         if (open) { open = false; return }
-        screen = Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+        screen = Quickshell.screens.find(s => s.name === Sys.focusedScreen()) ?? Quickshell.screens[0]
         changing = false; ticket = null; mainText = ""; lineText = ""
         input.text = ""; main.selected = 0; target = null
         Places.refresh()

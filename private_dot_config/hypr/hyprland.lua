@@ -263,7 +263,8 @@ local mainMod = "SUPER"
 
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal))
 hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.window.close())
-hl.bind(mainMod .. " + M", hl.dsp.exit())
+-- Logging out is in the control centre, where it takes a second click
+-- hl.bind(mainMod .. " + M", hl.dsp.exit())
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 -- hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("nwg-drawer"))
 hl.bind(mainMod .. " + F", hl.dsp.exec_cmd("firefox"))
@@ -307,7 +308,10 @@ hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
-hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd(monitorSwapScript))
+-- Share the workspace in view with a beamer; once more ends it (~/.config/quickshell/Sharing.qml)
+hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("qs ipc call sharing toggle"))
+-- Moves the workspace to the other monitor instead; not bound at the moment
+-- hl.bind(mainMod .. " + CTRL + M", hl.dsp.exec_cmd(monitorSwapScript))
 
 hl.bind("switch:Lid Switch", hl.dsp.exec_cmd("sh -c 'hyprlock & sleep 0.1 && systemctl suspend'"), { locked = true })
 

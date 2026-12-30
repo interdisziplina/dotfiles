@@ -57,7 +57,9 @@ Singleton {
         popups = e.critical ? [e].concat(urgent, rest) : urgent.concat([e], rest)
     }
     // While the beamer shows a copy of the laptop, messages from apps are nobody else's business
-    Connections { target: Sharing; function onCopyingChanged() { if (Sharing.copying) root.standing.filter(e => e.n).forEach(e => root.leave(e, true)) } }
+    Connections { target: Sharing; function onCopyingChanged() { if (Sharing.copying) root.standing.filter(e => e.n).forEach(e => root.leave(e, true)) }
+        function onActiveChanged() { if (Sharing.active) root.screen = Quickshell.screens.find(s => s.name === Sharing.lap) ?? null }      // with what is standing already
+    }
     // The bar's own messages: they stay until dismissed
     function post(props) {
         const e = entry.createObject(root, Object.assign({ total: 0, keep: false, through: true }, props))

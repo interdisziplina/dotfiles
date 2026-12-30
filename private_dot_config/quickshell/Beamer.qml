@@ -33,6 +33,7 @@ PanelWindow {
             frozen: Sharing.frozen
         }
     }
+    Binding { target: Sharing; property: "stalled"; value: Sharing.phase === "here" && late.stalled }
     ScreencopyView {
         id: still
         anchors.fill: parent

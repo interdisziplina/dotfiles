@@ -35,7 +35,7 @@ PanelWindow {
     // Everything slides up together, until only the corner is left. The launcher and the
     // control centre hang on the line, so for them the bar comes out, over the windows.
     readonly property bool stowed: Modes.stowed.includes(screen.name)
-    readonly property bool out: !stowed || Sys.launching === screen.name || Modes.open && Modes.screen?.name === screen.name || calendar.visible
+    readonly property bool out: !stowed || Sys.launching === screen.name || Modes.open && Modes.screen?.name === screen.name || calendar.visible || Sharing.paused && Sharing.lap === screen.name
     property real shown: out ? 1 : 0
     Behavior on shown { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
     contentItem.y: -h * (1 - shown)

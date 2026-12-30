@@ -9,6 +9,12 @@ set -euo pipefail
 # moveworkspacetomonitor is hl.dsp.workspace.move({ workspace, monitor }),
 # not hl.dsp.workspace.move_to_monitor (which doesn't exist).
 
+# While the bar shares a workspace with a beamer, that monitor lies far off (Sharing.qml).
+# Nothing else may get onto it then.
+if hyprctl monitors -j | jq -e 'any(.[]; .x >= 20000)' >/dev/null; then
+  exit 0
+fi
+
 # Get currently focused workspace (works even if empty)
 focused_workspace_json=$(hyprctl activeworkspace -j)
 focused_workspace_id=$(echo "$focused_workspace_json" | jq '.id')

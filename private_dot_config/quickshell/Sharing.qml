@@ -34,14 +34,17 @@ Singleton {
     property bool shown: false          // the copy
     // What is only meant for the laptop stops the copy: launcher, control centre, calendar, scratchpad
     property string special: ""         // the scratchpad's name while it is open there
-    readonly property bool aside: Sys.launching !== "" || Modes.open || special !== "" || (Sys.bars[lap]?.calendarOpen ?? false)
+    property var foreign: []            // other programs' popups, such as the symbol picker
+    readonly property bool aside: foreign.length > 0 || Sys.launching !== "" || Modes.open || special !== "" || (Sys.bars[lap]?.calendarOpen ?? false)
     property bool held: false
     readonly property bool frozen: held || aside || !copying
     // Said at the station's sign. The beamer never shows that, as its picture has stopped by then.
-    readonly property bool paused: phase === "here" && aside
+    property bool stalled: false        // Beamer.qml gets no pictures of the laptop
+    readonly property bool paused: (phase === "here" || phase === "entering" && shown) && (aside || stalled)
     // A click on the station closes whatever is in the way (the launcher closes by itself)
     function resume() {
         Modes.open = false
+        foreign = []
         const b = Sys.bars[lap]
         if (b) b.calendarOpen = false
         if (special !== "") Hyprland.dispatch("hl.dsp.workspace.toggle_special(" + Displays.quote(special.replace(/^special:/, "")) + ")")
@@ -64,7 +67,7 @@ Singleton {
         if (!Displays.several || id < 1) return
         if (phase !== "off") stop()
         if (Displays.mode !== "extend") Displays.choose("extend")
-        kept.key = Displays.key; kept.ws = id
+        kept.lost = 0; kept.key = Displays.key; kept.ws = id
     }
     function stop() { kept.ws = 0 }
     onActiveChanged: follow()
@@ -72,16 +75,17 @@ Singleton {
         if (active && phase === "off") {
             if (kept.lost > 0 && Date.now() - kept.lost > 300000) { kept.lost = 0; kept.ws = 0; return }
             kept.lost = 0
-            phase = "entering"; still = false; shown = false
+            phase = "entering"; still = false; shown = false; waiting = false; foreign = []
+            look.running = true         // the scratchpad may be open already
             run(island())
             settle.go(700, begin)
         } else if (!active && phase !== "off") {
             const wasHere = phase === "here" || phase === "entering"
             settle.stop()
-            phase = "off"; still = false; shown = false
-            if (!Displays.several) { kept.lost = Date.now(); return }      // a loose cable: goes on when it is back
-            // hyprland.lua says where the monitor belongs
-            run(wasHere ? on(beam) + "for i = 1, 10 do if not hl.get_workspace(i) then hl.dispatch(hl.dsp.focus({ workspace = i })) break end end " + on(lap) : "", true)
+            phase = "off"; still = false; shown = false; waiting = false
+            if (kept.ws > 0) kept.lost = Date.now()     // a loose cable: goes on when it is back
+            // hyprland.lua says where the monitor belongs, and the next one in that socket
+            run(wasHere && Displays.several ? on(beam) + "for i = 1, 10 do if not hl.get_workspace(i) then hl.dispatch(hl.dsp.focus({ workspace = i })) break end end " + on(lap) : "", true)
         }
     }
     function begin() {
@@ -102,21 +106,44 @@ Singleton {
         if (phase === "here") {
             if (at !== undefined && at !== kept.ws) leave()
             else if (away) run(on(lap))
-        } else if (phase === "there" && (away || at === kept.ws)) enter()
+        } else if (phase === "there") {
+            const on = Hyprland.monitors.values.find(m => m.name === beam)?.activeWorkspace?.id
+            if (away && on !== undefined && on !== kept.ws) banish()
+            else if (away || at === kept.ws) enter()
+        }
+    }
+    // Something else got onto the beamer: away with it, without taking a picture of it first
+    function banish() {
+        phase = "leaving"
+        run(move(false))
+        settle.go(400, () => { phase = "there"; check() })
     }
     function enter() {
         phase = "entering"
         still = true                    // Beamer.qml calls covered() when it shows
-        settle.go(400, covered)         // or without, should there be no picture
+        settle.go(400, () => { still = false; covered() })     // or without, should there be no picture
     }
     function covered() {
         if (phase !== "entering" || shown) return
+        if (Hyprland.focusedMonitor?.name === lap && current() !== kept.ws) {
+            // Changed their mind: nothing has moved yet
+            settle.stop()
+            still = false; phase = "there"
+            return
+        }
         shown = true
         run(move(true))
         settle.go(1100, arrived)        // the laptop's slide takes 0.6 s, and the copy comes late
     }
+    property bool waiting: false        // for something to close, as there is no copy to show yet
+    onFrozenChanged: if (!frozen && waiting) { waiting = false; settle.go(500, arrived) }
     function arrived() {
-        if (current() === kept.ws) { still = false; phase = "here"; check(); return }
+        waiting = false
+        if (current() === kept.ws) {
+            if (frozen && still) { waiting = true; return }
+            still = false; phase = "here"; check()
+            return
+        }
         // Gone again already: the still picture stays until the workspace is back behind it
         phase = "leaving"; shown = false
         run(move(false))
@@ -138,19 +165,31 @@ Singleton {
         enabled: root.active
         function onRawEvent(e) {
             const d = e.data.split(",")
-            if (e.name === "workspacev2") { Qt.callLater(root.check); 
+            if (e.name === "workspacev2") {
+                Qt.callLater(root.check)
                 if (root.phase === "entering" && root.still) { if (root.shown) settle.restart() }     // let it come to rest first
                 else if (root.copying && Number(d[0]) !== kept.ws && Hyprland.focusedMonitor?.name !== root.beam) root.leave()
             }
             else if (e.name === "activespecial") { if (d[d.length - 1] === root.lap) root.special = d[0]; look.running = true }
+            else if (e.name === "openlayer") { if (!/^(metro-|hyprpaper$)/.test(e.data)) root.foreign = [...root.foreign, e.data] }
+            else if (e.name === "closelayer") { const i = root.foreign.indexOf(e.data); if (i >= 0) root.foreign = root.foreign.filter((x, k) => k !== i) }
             else if (e.name === "focusedmonv2") Qt.callLater(root.check)
             else if (e.name === "configreloaded") again.restart()
         }
     }
     Timer { id: again; interval: 300; onTriggered: if (root.active) root.run(root.island()) }
 
+    // Nobody touches the keys during a long slide. hypridle respects this, and it ends with
+    // the bar or the sharing, whichever is first.
+    Process {
+        running: root.active
+        stdinEnabled: true
+        command: ["systemd-inhibit", "--what=idle", "--mode=block", "--who=Metro bar", "--why=Sharing a workspace", "cat"]
+    }
+
     // ---- what Hyprland is told, in one go, so that nothing in between is ever drawn ----
     // (Workspaces with a name instead of a number have no id.)
+    readonly property int far: 20000    // where the beamer is put; also known to move_workspace_to_other_monitor.sh
     function on(name) { return "hl.dispatch(hl.dsp.focus({ monitor = " + Displays.quote(name) + " })) " }
     function move(here) {
         const l = Displays.quote(lap), b = Displays.quote(beam), w = kept.ws
@@ -171,7 +210,7 @@ Singleton {
         const m = Displays.others[0], l = Displays.laptop
         const s = m.width / (l.width / l.scale)
         const fits = Math.abs(120 * s - Math.round(120 * s)) < 0.001 && Math.abs(m.height / s - Math.round(m.height / s)) < 0.001
-        return Displays.rule(m, "mode = " + Displays.quote(m.width + "x" + m.height + "@" + m.refreshRate.toFixed(2)) + ', position = "20000x0", scale = ' + (fits ? s : m.scale).toFixed(6))
+        return Displays.rule(m, "mode = " + Displays.quote(m.width + "x" + m.height + "@" + m.refreshRate.toFixed(2)) + ', position = "' + far + 'x0", scale = ' + (fits ? s : m.scale).toFixed(6))
     }
     function run(lua, reload) {
         Quickshell.execDetached(["sh", "-c", '[ -n "$1" ] && hyprctl eval "$1"; [ -n "$2" ] && hyprctl reload', "sh", lua, reload ? "yes" : ""])
@@ -179,8 +218,9 @@ Singleton {
 
     IpcHandler {
         target: "sharing"
-        // The workspace in view on the laptop; once more ends it
-        function toggle(): string { root.toggle(root.current()); return root.active ? "sharing workspace " + kept.ws : "not sharing" }
+        // Super+Shift+M. Shares the workspace in view on the laptop; once more ends it, from
+        // any workspace, so that a wrong key never puts another one on the beamer.
+        function toggle(): string { if (root.active) root.stop(); else root.start(root.current()); return root.active ? "sharing workspace " + kept.ws : "not sharing" }
     }
     function current() { return Hyprland.monitors.values.find(m => m.name === lap)?.activeWorkspace?.id ?? 0 }
 }

@@ -30,7 +30,8 @@ Singleton {
         if (t?.address) Hyprland.dispatch('hl.dsp.focus({ window = "address:0x' + t.address.replace(/^0x/, "") + '" })')
     }
 
-    function focusedScreen() { return Hyprland.focusedMonitor?.name ?? "" }
+    // Never the beamer while sharing, even if it has the focus for a moment
+    function focusedScreen() { return Sharing.active ? Sharing.lap : Hyprland.focusedMonitor?.name ?? "" }
 
     // First of these names (icon, path, app id, app name) that leads to an icon
     function iconFor(names) {
@@ -52,7 +53,7 @@ Singleton {
     // movement. Not while staying awake, as then the bar remains in view.
     // They rest too while the bar is put away on every screen.
     readonly property bool inView: Quickshell.screens.some(s => bars[s.name]?.out ?? true)
-    readonly property bool watched: inView && (Modes.awake || !idle.isIdle)
+    readonly property bool watched: inView && (Modes.awake || Sharing.active || !idle.isIdle)
     IdleMonitor { id: idle; timeout: 360; respectInhibitors: true }
     onWatchedChanged: if (watched) { lastTotal = 0; lastNet = null }     // no averages over the time away
 

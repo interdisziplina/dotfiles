@@ -8,7 +8,7 @@ the window title and into the gauges. Everything else branches off that line.
 |---|---|---|
 | Workspaces, title, gauges, tray, date | the bar, on every screen | always there |
 | Moving a window to another workspace | its icon in the bar | drag it onto another station; let go elsewhere to leave it |
-| Sharing one workspace with a beamer | the projector sign at its station; a snowflake while the picture is frozen | right click a station, or "Share" in the control centre |
+| Sharing one workspace with a beamer | the projector sign at its station; a snowflake while the picture is frozen | right click a station's number, "Share" in the control centre, or `Super+Shift+M` for the one in view |
 | Launcher: apps, recent files, sums, clipboard | branches off the bar | `Super+D` |
 | Calendar, travel log, missed notifications | under the date | click the date |
 | Control centre: switches, sliders, timer, themes, power | under the terminus | click the round sign at the right end |
@@ -75,7 +75,7 @@ qs ipc call centre   toggle | awake | night | timer 25      (timer 0 cancels)
 qs ipc call notes    dismiss | clear | dnd
 qs ipc call recorder stop
 qs ipc call displays set extend | mirror | laptop | external
-qs ipc call sharing  toggle                                 the workspace in view
+qs ipc call sharing  toggle                                 the workspace in view; once more ends it
 qs ipc call theme    set moss | next | list
 qs log                                                      errors and warnings
 ```
@@ -118,7 +118,7 @@ reloads.
 | Brightness | `udevadm` waits for the next change |
 
 CPU, memory, network and disk rest after six minutes without input, when the screen is locked,
-unless "Awake" is on, and while the bar is put away on every screen. Recent files, clipboard entries and sums are looked up only while the launcher is open.
+unless "Awake" is on or a workspace is shared, and while the bar is put away on every screen. Recent files, clipboard entries and sums are looked up only while the launcher is open.
 
 ## Programs it uses
 
@@ -151,7 +151,7 @@ answer until the file is repaired. Some things to know:
 - **Icon and app lookups** must mention `DesktopEntries.applications.values.length`, or they are
   not repeated once the app list has loaded.
 - **Nothing private on the beamer.** Whatever new thing opens over the windows has to be named in
-  `Sharing.aside`, which stops the copy meanwhile.
+  `Sharing.aside`, which stops the copy meanwhile. Layers of other programs do so by themselves.
 - **Colours** come from `Theme.tint(t, fallback)`, where `t` is the place along the bar from 0 to
   1. Then they work in all palettes, the ones that change along the line too.
 - **Try it in a copy** in a nested Hyprland session, with `Sys.launch` stubbed. A second bar in the
