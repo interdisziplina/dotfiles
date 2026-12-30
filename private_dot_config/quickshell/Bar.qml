@@ -125,7 +125,7 @@ PanelWindow {
             required property int index
             readonly property Item st: stations.itemAt(index)
             // Only for stops with windows: at an empty one the train is the pill.
-            opacity: (st?.windows.length ?? 0) > 0 ? 1 : 0
+            opacity: (st?.count ?? 0) > 0 ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 220 } }
             x: stationRow.x + (st?.x ?? 0); y: 8
@@ -176,9 +176,18 @@ PanelWindow {
                 required property int index
                 wsId: index + 1
                 here: bar.activeId === wsId
+                carry: cargo
                 pos: (stationRow.x + x) / bar.width
             }
         }
+    }
+
+    Carry {                             // an icon being pulled to another workspace
+        id: cargo
+        z: 1
+        stops: stations
+        settled: bar.stationsWidth
+        rowX: stationRow.x; rowGap: stationRow.spacing
     }
 
     // ---- middle island: focused window, or the wallpaper's description ----

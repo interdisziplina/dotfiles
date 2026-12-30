@@ -1,8 +1,8 @@
 // One workspace. Occupied: a platform with its windows' icons. Empty: a tick.
+// Icons can be pulled over to another workspace (see Carry.qml).
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Widgets
 
 Item {
     id: root
@@ -10,16 +10,28 @@ Item {
     property real pos: 0                // 0..1 along the bar
     property bool here: false           // the train is in this station
 
+    required property Carry carry
+    // An icon hovers here, or has been dropped but is not in the list yet
+    readonly property bool guest: carry.over === wsId && !windows.includes(carry.w)
+
     // null as long as nothing is on it: Hyprland creates workspaces when needed
     readonly property var ws: Hyprland.workspaces.values.find(w => w.id === wsId) ?? null
     readonly property var windows: ws ? ws.toplevels.values : []
-    readonly property bool open: windows.length > 0 || here
+    // Once an icon is let go, both stations count as if the window had moved already. So one
+    // shrinks at the very moment the other grows, however long Hyprland takes.
+    readonly property int count: {
+        const n = windows.length
+        if (!carry.dropped) return n
+        const there = windows.includes(carry.w)
+        return carry.over === wsId ? n + !there : carry.from === wsId ? n - there : n
+    }
+    readonly property bool open: count > 0 || here
     readonly property int maxIcons: 5
     readonly property bool elsewhere: !here && (ws?.active ?? false)  // shown on another monitor
 
-    // Where the width is heading. The train aims for this, not for the animated
+    // Where the width is heading, reckoned rather than read from the row, which gets there in steps. The train aims for this, not for the animated
     // width, so that it moves in one sweep instead of chasing a moving target.
-    readonly property real finalWidth: open ? row.implicitWidth + 18 : 12
+    readonly property real finalWidth: open ? 18 + number.implicitWidth + 25 * Math.min(count, maxIcons) + (count > maxIcons ? 5 + more.implicitWidth : 0) : 12
     width: finalWidth
     height: Theme.barHeight
     Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
@@ -43,19 +55,37 @@ Item {
         border { width: 1; color: Theme.ink }
     }
 
+    // Marked while an icon hovers here: it looks like the active one, but keeps its width.
+    // An empty stop gets a round sign, which grows into the platform once the window is there.
+    Rectangle {
+        opacity: root.guest ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 140 } }
+        anchors.centerIn: parent
+        width: Math.max(32, root.width); height: 32; radius: 16
+        border { width: 2; color: Theme.text }
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Theme.tint(root.pos, Theme.trainA) }
+            GradientStop { position: 1; color: Theme.tint(root.pos, Theme.trainB) }
+        }
+    }
+
     // icons sit above the train (which Bar.qml draws between platform and icons)
     Row {
         id: row
         opacity: root.open ? 1 : 0      // an empty stop's number fades in as the train arrives
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.InOutQuad } }
-        anchors.centerIn: parent
+        x: 9                            // where it stays while the platform grows
+        anchors.verticalCenter: parent.verticalCenter
         spacing: 5
 
         Text {
+            id: number
             anchors.verticalCenter: parent.verticalCenter
             text: root.wsId
-            color: root.here ? Theme.onTrainAt(root.pos) : Theme.soft
+            color: root.here || root.guest ? Theme.onTrainAt(root.pos) : Theme.soft
             font { family: Theme.font; pixelSize: 14; weight: Font.Bold }
         }
         Repeater {
@@ -63,41 +93,14 @@ Item {
             Item {
                 id: win
                 required property var modelData
-                readonly property string appId: modelData.wayland?.appId ?? ""
-                readonly property var entry: {
-                    DesktopEntries.applications.values.length   // re-run once the app list has loaded
-                    return DesktopEntries.heuristicLookup(appId)
-                }
-                readonly property string source: {
-                    // Some launchers match but carry no icon, so try the id itself too
-                    for (const name of [entry?.icon, appId, appId.toLowerCase(), appId.split(".").pop().toLowerCase()]) {
-                        const path = name ? Quickshell.iconPath(name, true) : ""
-                        if (path) return path
-                    }
-                    return ""
-                }
                 width: 20; height: 20
                 anchors.verticalCenter: parent.verticalCenter
-                scale: area.containsMouse ? 1.2 : 1
+                // While carried: a trace at the old place, nothing yet at the new one
+                opacity: root.carry.w !== modelData ? 1 : root.wsId === root.carry.from ? 0.25 : 0
+                scale: area.containsMouse && !root.carry.held ? 1.2 : 1
                 Behavior on scale { NumberAnimation { duration: 120 } }
 
-                IconImage {
-                    anchors.fill: parent
-                    visible: win.source !== ""
-                    source: win.source
-                    asynchronous: true
-                }
-                Rectangle {             // no icon found: a lettered roundel
-                    anchors.fill: parent
-                    visible: win.source === ""
-                    radius: 10; color: Theme.lineB
-                    Text {
-                        anchors.centerIn: parent
-                        text: (win.appId || "?").split(".").pop().charAt(0).toUpperCase()
-                        color: Theme.ink
-                        font { family: Theme.font; pixelSize: 12; weight: Font.Bold }
-                    }
-                }
+                AppIcon { w: win.modelData }
                 Rectangle {
                     visible: win.modelData.urgent
                     anchors { right: parent.right; top: parent.top; margins: -2 }
@@ -108,9 +111,25 @@ Item {
                     id: area
                     anchors.fill: parent
                     hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
+                    cursorShape: pulled ? Qt.ClosedHandCursor : Qt.PointingHandCursor
                     acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                    property bool pulled: false
+                    property point grip         // where it was pressed
+                    onPressed: e => { pulled = false; grip = Qt.point(e.x, e.y) }
+                    onPositionChanged: e => {
+                        if (!(e.buttons & Qt.LeftButton)) return
+                        if (!pulled && Math.hypot(e.x - grip.x, e.y - grip.y) > 6) {
+                            pulled = true
+                            root.carry.lift(win.modelData, root.wsId, row.x + win.x)
+                        }
+                        if (pulled) root.carry.move(mapToItem(root.carry.parent, e.x - grip.x + 10, e.y - grip.y + 10), mapToItem(root.carry.parent, e.x, e.y))
+                    }
+                    onReleased: if (pulled) root.carry.drop()
+                    onCanceled: if (pulled) root.carry.cancel()
+                    // The window was closed or moved by something else meanwhile
+                    Component.onDestruction: if (pulled && root.carry?.held) root.carry.cancel()
                     onClicked: e => {
+                        if (pulled) return
                         if (e.button === Qt.MiddleButton) win.modelData.wayland?.close()
                         else Sys.focusWindow(win.modelData)
                     }
@@ -118,10 +137,11 @@ Item {
             }
         }
         Text {
-            visible: root.windows.length > root.maxIcons
+            id: more
+            visible: root.count > root.maxIcons
             anchors.verticalCenter: parent.verticalCenter
-            text: "+" + (root.windows.length - root.maxIcons)
-            color: root.here ? Theme.onTrainAt(root.pos) : Theme.soft
+            text: "+" + (root.count - root.maxIcons)
+            color: root.here || root.guest ? Theme.onTrainAt(root.pos) : Theme.soft
             font { family: Theme.font; pixelSize: 11; weight: Font.DemiBold }
         }
     }

@@ -7,6 +7,7 @@ the window title and into the gauges. Everything else branches off that line.
 | What | Where | Opened by |
 |---|---|---|
 | Workspaces, title, gauges, tray, date | the bar, on every screen | always there |
+| Moving a window to another workspace | its icon in the bar | drag it onto another station; let go elsewhere to leave it |
 | Launcher: apps, recent files, sums, clipboard | branches off the bar | `Super+D` |
 | Calendar, travel log, missed notifications | under the date | click the date |
 | Control centre: switches, sliders, timer, themes, power | under the terminus | click the round sign at the right end |
@@ -52,7 +53,8 @@ and `Centre`, which move to the screen where they are needed.
 |---|---|
 | `Bar.qml` | the bar: islands, line, train, title, tray, date |
 | `Corner.qml` | the corner that puts the bar away |
-| `Station.qml` | one workspace |
+| `Station.qml` → `AppIcon.qml` | one workspace and its windows' icons |
+| `Carry.qml` | an icon being dragged to another workspace |
 | `GaugeRow.qml` → `Gauge.qml`, `Player.qml` | the gauges, and the music stop, which is a gauge with controls |
 | `Terminus.qml` | the round sign at the end of the line |
 | `Calendar.qml` → `TravelMap.qml`, `NoteList.qml` | the popup under the date |
