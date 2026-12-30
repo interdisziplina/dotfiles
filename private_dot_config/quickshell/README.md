@@ -10,6 +10,7 @@ the window title and into the gauges. Everything else branches off that line.
 | Launcher: apps, recent files, sums, clipboard | branches off the bar | `Super+D` |
 | Calendar, travel log, missed notifications | under the date | click the date |
 | Control centre: switches, sliders, timer, themes, power | under the terminus | click the round sign at the right end |
+| Putting the bar away, on this screen | the corner below its left end | click it; click the top left corner of the screen to bring it back |
 | Notifications | branch line down the right edge | arrive by themselves |
 
 ## Ideas behind it
@@ -34,7 +35,7 @@ and `Centre`, which move to the screen where they are needed.
 | File | Holds |
 |---|---|
 | `Sys.qml`, `hungry.py` | CPU, memory, disk, network, sound, brightness, battery, media player; starting programs; finding icons; `hungry.py` finds the app using the most memory, on hover only |
-| `Modes.qml` | control centre open or not, stay awake, night light, timer |
+| `Modes.qml` | control centre open or not, bars put away, stay awake, night light, timer |
 | `Notes.qml` | the notification server, what is on screen, what was missed, "Quiet" |
 | `Apps.qml` | installed apps, how often each is started, search and ranking, all launcher results together |
 | `Places.qml`, `places.py` | recent files and folders, which apps open them, file actions |
@@ -50,6 +51,7 @@ and `Centre`, which move to the screen where they are needed.
 | File | Draws |
 |---|---|
 | `Bar.qml` | the bar: islands, line, train, title, tray, date |
+| `Corner.qml` | the corner that puts the bar away |
 | `Station.qml` | one workspace |
 | `GaugeRow.qml` → `Gauge.qml`, `Player.qml` | the gauges, and the music stop, which is a gauge with controls |
 | `Terminus.qml` | the round sign at the end of the line |
@@ -86,7 +88,7 @@ Nothing personal lies in this folder.
 | `$XDG_RUNTIME_DIR/metro-clips-*/` | the clipboard history: in memory, gone after a restart |
 | `~/Videos/Recordings/` | screen recordings |
 
-Notifications are never written to disk. Timer, stay awake, night light and Quiet survive a
+Notifications are never written to disk. Timer, stay awake, night light, Quiet and a bar put away survive a
 reload of the bar, not a restart (`PersistentProperties`). A travel log that cannot be read is
 put aside as `metro-travel.json.damaged`, and a recording is finished properly when the bar
 reloads.
@@ -106,7 +108,7 @@ reloads.
 | Brightness | `udevadm` waits for the next change |
 
 CPU, memory, network and disk rest after six minutes without input, when the screen is locked,
-unless "Awake" is on. Recent files, clipboard entries and sums are looked up only while the launcher is open.
+unless "Awake" is on, and while the bar is put away on every screen. Recent files, clipboard entries and sums are looked up only while the launcher is open.
 
 ## Programs it uses
 

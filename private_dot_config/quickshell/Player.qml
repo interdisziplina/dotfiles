@@ -13,9 +13,9 @@ Gauge {
     // train by one pixel, and every second while the time is shown.
     readonly property real at: timed ? Math.max(0, Math.min(length, player.position)) : 0
     Timer {
-        running: root.playing && root.timed && root.visible
+        running: root.playing && root.timed && root.visible && Sys.inView
         interval: root.mode === "wide" ? 1000 : Math.max(1000, Math.min(60000, 1000 * root.length / Math.max(1, root.width)))
-        repeat: true
+        repeat: true; triggeredOnStart: true
         onTriggered: root.player.positionChanged()
     }
     onModeChanged: if (mode === "wide" && timed) player.positionChanged()

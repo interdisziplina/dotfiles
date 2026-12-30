@@ -75,6 +75,7 @@ PanelWindow {
     readonly property real fullEnd: firstRow + (lineRows - 0.5) * rowHeight
     function lineT(y) { return t0 + (0.97 - t0) * Math.max(0, Math.min(1, y / fullEnd)) }   // colour further down
 
+    Binding { target: Sys; property: "launching"; value: win.open ? win.screen?.name ?? "" : "" }
     function toggle() {
         if (open) { open = false; return }
         screen = Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]

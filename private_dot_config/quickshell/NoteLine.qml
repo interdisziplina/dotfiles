@@ -9,19 +9,23 @@ PanelWindow {
     screen: Notes.screen ?? Quickshell.screens[0]
     visible: Notes.popups.length > 0
     anchors { top: true; right: true }
-    exclusiveZone: 0
-    implicitWidth: 384; implicitHeight: 1000
+    exclusionMode: ExclusionMode.Ignore     // follows the bar by itself, see lead
+    implicitWidth: 384; implicitHeight: 1000 + Theme.barHeight
     color: "transparent"
     WlrLayershell.namespace: "metro-notes"
     // Urgent ones may cover fullscreen windows, ordinary ones do not.
     WlrLayershell.layer: Notes.critical ? WlrLayer.Overlay : WlrLayer.Top
     // While the control centre is open here, the cards queue up below it.
     readonly property real offset: Modes.open && Modes.screen?.name === screen?.name ? Modes.bottom : 0
-    mask: Region { y: win.offset; width: win.width; height: line.extent - win.offset }   // the rest lets clicks through
+    // Everything begins at the lower edge of the bar, or of the screen when it is put away.
+    readonly property real lead: Theme.barHeight * (Sys.bars[screen?.name]?.shown ?? 1)
+    mask: Region { y: win.lead + win.offset; width: win.width; height: line.extent - win.offset }   // the rest lets clicks through
 
     Item {
         id: line
-        anchors.fill: parent
+        y: win.lead
+        width: parent.width; height: 1000
+        clip: true                      // cards come out from below the bar
         readonly property int gap: 10
         readonly property var shown: Notes.standing.slice(0, Notes.maxShown)
         readonly property real extent: shown.reduce((y, e) => y + e.h + gap, win.offset + gap) + (more.count > 0 ? 30 : 0)

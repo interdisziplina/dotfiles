@@ -14,10 +14,35 @@ PanelWindow {
     required property var modelData
     screen: modelData
     anchors { top: true; left: true; right: true }
-    implicitHeight: Theme.barHeight
+    // The corner hangs below the bar, in the gap that windows leave anyway
+    implicitHeight: h + corner.width
+    exclusiveZone: stowed ? 0 : h
+    mask: Region {                      // the rest lets clicks through
+        width: bar.width; height: bar.out ? bar.h : 0
+        // the corner, in steps, as regions have no slanted edges
+        Region { y: (bar.out ? bar.h : 0) + 0; width: Math.max(0, corner.reach - 0); height: 4 }
+        Region { y: (bar.out ? bar.h : 0) + 4; width: Math.max(0, corner.reach - 4); height: 4 }
+        Region { y: (bar.out ? bar.h : 0) + 8; width: Math.max(0, corner.reach - 8); height: 4 }
+        Region { y: (bar.out ? bar.h : 0) + 12; width: Math.max(0, corner.reach - 12); height: 4 }
+        Region { y: (bar.out ? bar.h : 0) + 16; width: Math.max(0, corner.reach - 16); height: 4 }
+    }
     color: "transparent"
     WlrLayershell.namespace: "metro-bar"
     Component.onCompleted: Sys.bars = Object.assign({}, Sys.bars, { [screen.name]: bar })
+
+    // ---- put away ----
+    // Everything slides up together, until only the corner is left. The launcher and the
+    // control centre hang on the line, so for them the bar comes out, over the windows.
+    readonly property bool stowed: Modes.stowed.includes(screen.name)
+    readonly property bool out: !stowed || Sys.launching === screen.name || Modes.open && Modes.screen?.name === screen.name || calendar.visible
+    property real shown: out ? 1 : 0
+    Behavior on shown { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
+    contentItem.y: -h * (1 - shown)
+    Corner {
+        id: corner
+        y: bar.h
+        onClicked: { calendar.visible = false; Modes.stow(bar.screen.name) }
+    }
 
     // Workspace shown on this screen, whether or not the screen is in use
     readonly property var monitor: Hyprland.monitorFor(screen)

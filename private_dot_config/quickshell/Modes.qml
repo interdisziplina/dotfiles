@@ -29,6 +29,7 @@ Singleton {
         property bool dark: false       // was it night by the timetable when last looked
         property real timerEnd: 0       // ms; 0 = none
         property real timerTotal: 0
+        property string stowed: "[]"    // JSON, as lists do not survive
     }
     SystemClock { id: clock; precision: SystemClock.Minutes }
     // Remaining ms, looked at again every minute
@@ -37,6 +38,10 @@ Singleton {
         const m = Math.ceil(ms / 60000)
         return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "")
     }
+
+    // ---- screens whose bar is put away, by the corner at the top left ----
+    readonly property var stowed: JSON.parse(keep.stowed)
+    function stow(name) { keep.stowed = JSON.stringify(stowed.includes(name) ? stowed.filter(n => n !== name) : [...stowed, name]) }
 
     // ---- stay awake: no dimming, locking, screen off or suspend when idle ----
     // hypridle respects systemd's idle lock. cat ends when the bar does, however

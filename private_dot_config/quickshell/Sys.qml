@@ -21,6 +21,7 @@ Singleton {
         Hyprland.dispatch("hl.dsp.exec_cmd(" + JSON.stringify(cmd) + ")")
     }
 
+    property string launching: ""       // the screen where the launcher is open
     property var bars: ({})             // screen name -> Bar, so that the launcher can join its track
 
     // Asking the app to activate itself only marks it urgent (Hyprland ignores
@@ -49,7 +50,9 @@ Singleton {
     // After six minutes without a key or the mouse hypridle locks the screen, so nobody
     // sees the gauges: their timers rest, and start with a fresh reading on the first
     // movement. Not while staying awake, as then the bar remains in view.
-    readonly property bool watched: Modes.awake || !idle.isIdle
+    // They rest too while the bar is put away on every screen.
+    readonly property bool inView: Quickshell.screens.some(s => bars[s.name]?.out ?? true)
+    readonly property bool watched: inView && (Modes.awake || !idle.isIdle)
     IdleMonitor { id: idle; timeout: 360; respectInhibitors: true }
     onWatchedChanged: if (watched) { lastTotal = 0; lastNet = null }     // no averages over the time away
 
