@@ -132,6 +132,9 @@ path in `Sys.qml`, and the first lines of `shell.qml`, which keep the NVIDIA car
 
 ## Changing something
 
+`test/bar` tries changes in a hidden session before they are installed: `test/bar edit` makes a
+copy, `check` runs the checks on it, `install` puts it into place. `CLAUDE.md` describes it.
+
 The bar reloads by itself when a file is saved with a change. If the new version has an error,
 the old one keeps running, recordings included, and `qs log` says why; only `qs ipc` gets no
 answer until the file is repaired. Some things to know:

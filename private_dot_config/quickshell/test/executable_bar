@@ -1,0 +1,46 @@
+#!/bin/bash
+# Trying out changes to the bar. See CLAUDE.md.
+#   bar edit              a copy to work in: test/local/copy
+#   bar check [NAME …]    run checks (all without a name) on that copy, or on the installed bar if there is none
+#   bar diff              what the copy changes
+#   bar install           put the copy into place, new files first, and look whether it loads
+#   bar start | stop      a test session to play with. While it runs:
+#   bar do COMMAND …      any function of lib.sh in it, e.g.
+#                           bar do js 'Sharing.phase'      bar do win A red 3      bar do shot bar name
+#                           bar do mouse to 100 24 click   bar do hypr 'focus({ workspace = 3 })'   bar do problems
+#   bar log               its log
+. "$(dirname "$(readlink -f "$0")")/lib.sh"
+files() { ( cd "$1" && find . -type f -not -path './test/*' -not -name settings.json | sort ); }
+case "$1" in
+edit)
+    [ -d "$COPY" ] && die "There is a copy already: $COPY (bar diff shows its changes; delete it yourself if it is not needed)"
+    mkdir -p "$COPY"; tar -C "$BAR" --exclude=./test -c . | tar -C "$COPY" -x; rm -rf "$BASE"; cp -a "$COPY" "$BASE"; echo "$COPY" ;;
+diff) [ -d "$COPY" ] || die "No copy"; diff -ruN "$BASE" "$COPY" ;;
+check)
+    shift; [ $# = 0 ] && set -- $(cd "$HERE/checks" && ls *.sh | sed 's/\.sh$//')
+    bad=""
+    for c; do
+        f=$HERE/checks/$c.sh; [ -f "$f" ] || f=$LOCAL/$c.sh; [ -f "$f" ] || die "No check called $c"
+        echo "$c"; t=$SECONDS; bash "$f" || bad="$bad $c"; echo "  $((SECONDS - t)) s"
+    done
+    [ -z "$bad" ] && echo "All fine" || die "Not fine:$bad" ;;
+install)
+    [ -d "$COPY" ] || die "No copy"
+    # Whoever changed the installed bar meanwhile must not lose that
+    for f in $(files "$BASE"); do cmp -s "$BASE/$f" "$BAR/$f" || die "$f was changed in the installed bar since the copy was made. Nothing installed."; done
+    new="" changed=""
+    for f in $(files "$COPY"); do [ -e "$BAR/$f" ] || new="$new $f"; done
+    for f in $(files "$COPY"); do [ -e "$BAR/$f" ] && ! cmp -s "$COPY/$f" "$BAR/$f" && changed="$changed $f"; done
+    for f in $new; do [ -e "$BASE/$f" ] && die "$f"; mkdir -p "$(dirname "$BAR/$f")"; cp -p "$COPY/$f" "$BAR/$f"; done
+    [ -n "$new" ] && sleep 1
+    for f in $changed; do cp -p "$COPY/$f" "$BAR/$f"; done
+    echo "new:${new:- none}"; echo "changed:${changed:- none}"
+    for f in $(files "$BASE"); do [ -e "$COPY/$f" ] || echo "removed in the copy, still installed: $f"; done
+    sleep 4; real; qs log 2>&1 | tail -4
+    rm -rf "$COPY" "$BASE" ;;       # the same as installed now
+start) start "$2" ;;
+stop) stop ;;
+do) shift; nested; "$@" ;;
+log) cat "$RUN/log" ;;
+*) sed -n '2,/^\. /p' "$0" | grep '^#' | cut -c3- ;;
+esac
