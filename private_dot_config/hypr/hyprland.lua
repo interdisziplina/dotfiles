@@ -79,10 +79,10 @@ local monitorSwapScript = "~/.config/hypr/move_workspace_to_other_monitor.sh"
 -- instead, which fires once per Hyprland session.
 hl.on("hyprland.start", function()
 	-- Metro bar (~/.config/quickshell); falls back to waybar if quickshell is missing
-	hl.exec_cmd("sh -c 'if command -v qs >/dev/null; then exec qs; else exec waybar; fi'")
+	hl.exec_cmd("sh -c 'if command -v qs >/dev/null; then exec qs; else mako & exec waybar; fi'")
 	hl.exec_cmd("hyprpaper")
 	hl.exec_cmd("hypridle")
-	-- hl.exec_cmd("mako") -- notifications now come from the bar; mako is only the fallback
+	-- hl.exec_cmd("mako") -- notifications now come from the bar; mako only comes with waybar, above (its service is masked)
 	hl.exec_cmd("update-wallpapers")
 	hl.exec_cmd("insert-symbol-daemon")
 	hl.exec_cmd(terminal)
