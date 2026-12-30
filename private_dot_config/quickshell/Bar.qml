@@ -119,6 +119,10 @@ PanelWindow {
         Ribbon { route: bar.route; toX: bar.width; lane: 2 }
     }
 
+    // ---- holidays: what hangs from the line in the two tunnels ----
+    Tunnel { from: bar.route[2].x; to: bar.route[3].x }
+    Tunnel { from: bar.route[6].x; to: bar.route[7].x }
+
     // ---- left island: workspaces ----
     Repeater {                          // platforms, below the train
         model: 10

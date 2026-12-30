@@ -55,6 +55,16 @@ Item {
         width: 6; height: 6; radius: 3
         color: Theme.stop
         border { width: 1; color: Theme.ink }
+        Loader {                        // hidden at Easter, in plain sight
+            anchors.centerIn: parent
+            active: Feasts.today === "easter"
+            sourceComponent: Egg { n: root.wsId }
+        }
+        Loader {
+            anchors.centerIn: parent
+            active: Feasts.motif?.place === "station"
+            sourceComponent: Motif { n: root.wsId }
+        }
     }
 
     // Marked while an icon hovers here: it looks like the active one, but keeps its width.

@@ -11,7 +11,7 @@ PopupWindow {
     readonly property int lead: (first.getDay() + 6) % 7    // weeks start on Monday
     onVisibleChanged: if (visible) { offset = 0; looked = -1; notes.calm = Lines.pick("calm") }
 
-    implicitWidth: 300; implicitHeight: 264 + travel.height + notes.height
+    implicitWidth: 300; implicitHeight: travel.y + travel.height + notes.height
     color: "transparent"
     grabFocus: true
 
@@ -93,9 +93,33 @@ PopupWindow {
                 }
             }
         }
+        Item {                          // the holiday, on such days only
+            id: feast
+            y: 264; width: parent.width; height: Feasts.title ? 44 : 0
+            visible: height > 0
+            Rectangle { x: 16; width: parent.width - 32; height: 1; color: Theme.platform }
+            Row {
+                anchors.centerIn: parent
+                spacing: 10
+                Loader {
+                    anchors.verticalCenter: parent.verticalCenter
+                    active: Feasts.motif !== null || Feasts.today === "easter"
+                    visible: active
+                    sourceComponent: Feasts.motif ? picture : egg
+                    Component { id: picture; Motif { n: 0 } }
+                    Component { id: egg; Egg { n: 0 } }
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Feasts.title
+                    color: Theme.text
+                    font { family: Theme.font; pixelSize: 14; weight: Font.DemiBold }
+                }
+            }
+        }
         TravelMap {
             id: travel
-            y: 264; width: parent.width
+            y: feast.y + feast.height; width: parent.width
             label: root.looked >= 0 ? Qt.formatDate(root.dayAt(root.looked), "ddd, d MMMM") : root.offset === 0 ? "This week" : Qt.formatDate(root.first, "MMMM")
             log: !root.visible ? { t: {}, n: 0, most: 0 }
                 : root.looked >= 0 ? Travel.sum(root.dayAt(root.looked), 1)
@@ -104,7 +128,7 @@ PopupWindow {
         }
         NoteList {
             id: notes
-            y: 264 + travel.height; width: parent.width
+            y: travel.y + travel.height; width: parent.width
         }
     }
 }

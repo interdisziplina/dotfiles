@@ -10,10 +10,11 @@ the window title and into the gauges. Everything else branches off that line.
 | Moving a window to another workspace | its icon in the bar | drag it onto another station; let go elsewhere to leave it |
 | Sharing one workspace with a beamer | the projector sign at its station; a snowflake while the picture is frozen | right click a station's number, "Share" in the control centre, or `Super+Shift+M` for the one in view |
 | Launcher: apps, recent files, sums, clipboard | branches off the bar | `Super+D` |
-| Calendar, travel log, missed notifications | under the date | click the date |
+| Calendar, today's holiday, travel log, missed notifications | under the date | click the date |
 | Control centre: switches, sliders, timer, themes, power | under the terminus | click the round sign at the right end |
 | Putting the bar away, on this screen | the corner below its left end | click it; click the top left corner of the screen to bring it back |
 | Notifications | branch line down the right edge | arrive by themselves |
+| Holidays: fairy lights at Christmas, sparklers on New Year's Eve that open into fireworks at midnight, eggs at Easter, and a little picture on some sixty other days: German feasts from Three Kings to Advent, and days of mathematics, computers and science, such as Pi Day and Petrov Day | under the line between the islands, or instead of the dots of empty stations | the date |
 
 ## Ideas behind it
 
@@ -48,6 +49,7 @@ and `Centre`, which move to the screen where they are needed.
 | `Recorder.qml`, `windows.jq` | screen recording with `wf-recorder` |
 | `Travel.qml` | the travel log: time per workspace and day |
 | `Theme.qml` | palettes, colour functions, measurements, fonts; also writes the lock screen's colours |
+| `Feasts.qml` | which holiday it is, and the colours of its decorations |
 | `Lines.qml` | the small talk, picked at random |
 
 **What you see**
@@ -55,6 +57,8 @@ and `Centre`, which move to the screen where they are needed.
 | File | Draws |
 |---|---|
 | `Bar.qml` | the bar: islands, line, train, title, tray, date |
+| `Tunnel.qml` → `Wire.qml`, `Motif.qml` | the holiday decorations between the islands: lights, fireworks, or the pictures in `motifs.json` |
+| `Egg.qml` | an egg for an empty station |
 | `Corner.qml` | the corner that puts the bar away |
 | `Station.qml` → `AppIcon.qml` | one workspace and its windows' icons |
 | `Carry.qml` | an icon being dragged to another workspace |
@@ -76,6 +80,7 @@ qs ipc call notes    dismiss | clear | dnd
 qs ipc call recorder stop
 qs ipc call displays set extend | mirror | laptop | external
 qs ipc call sharing  toggle                                 the workspace in view; once more ends it
+qs ipc call feasts   set christmas | silvester | newyear | easter | off    a look at one on any day, until the bar reloads; other names: see `motifs.json`
 qs ipc call theme    set moss | next | list
 qs log                                                      errors and warnings
 ```
@@ -171,4 +176,6 @@ answer until the file is repaired. Some things to know:
 - **A launcher result:** an object with `action: true`, `id`, `name`, `genericName`, `glyph` and
   `run()`, returned from `Apps.destinations`; `stay: true` keeps the launcher open after Enter.
 - **A message from the bar:** `Notes.post({ app, glyph, summary, body, total, run })`.
+- **A holiday:** its day in `Feasts.fixed`, `Feasts.nerdy` (give way to feasts) or `Feasts.on`, and a picture by the same name in `motifs.json`;
+  `Feasts.qml` describes the format. Few bold shapes, as they are 15 pixels large. Slight, and still.
 - **More small talk:** a line in `Lines.qml`.

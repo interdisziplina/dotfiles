@@ -14,7 +14,7 @@ Scope {
     readonly property var calendar: bar?.t_calendar
     readonly property var gauges: bar?.t_gauges
     readonly property var carry: bar?.t_carry
-    readonly property var use: [Sys, Modes, Notes, Apps, Places, Calc, Clips, Recorder, Travel, Theme, Lines, Displays, Sharing]
+    readonly property var use: [Sys, Modes, Notes, Apps, Places, Calc, Clips, Recorder, Travel, Theme, Lines, Displays, Sharing, Feasts]
     function station(n) { return bar.t_stations.itemAt(n - 1) }
     function at(item) { const p = item.mapToItem(null, 0, 0); return Math.round(p.x) + " " + Math.round(p.y) }
     // Middle of a window's icon, for the mouse
