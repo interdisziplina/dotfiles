@@ -33,7 +33,7 @@ and `Centre`, which move to the screen where they are needed.
 
 | File | Holds |
 |---|---|
-| `Sys.qml` | CPU, memory, disk, network, sound, brightness, battery, media player; starting programs; finding icons |
+| `Sys.qml`, `hungry.py` | CPU, memory, disk, network, sound, brightness, battery, media player; starting programs; finding icons; `hungry.py` finds the app using the most memory, on hover only |
 | `Modes.qml` | control centre open or not, stay awake, night light, timer |
 | `Notes.qml` | the notification server, what is on screen, what was missed, "Quiet" |
 | `Apps.qml` | installed apps, how often each is started, search and ranking, all launcher results together |

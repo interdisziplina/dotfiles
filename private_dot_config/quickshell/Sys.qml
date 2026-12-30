@@ -58,7 +58,10 @@ Singleton {
     property int mem: 0
     property real memTotalK: 0
     property real memUsedK: 0
-    property real swapUsedK: 0
+    property real memFreeK: 0           // used, free and cached add up to the total
+    property real memCachedK: 0         // files kept at hand, given back when needed
+    property string hungry: ""          // the app using the most, looked up on hover only
+    property real hungryK: 0
     property real lastIdle: 0           // the previous reading; load is the difference between two
     property real lastTotal: 0
 
@@ -87,7 +90,8 @@ Singleton {
             const avail = Number(t.match(/MemAvailable:\s+(\d+)/)[1])
             root.mem = Math.round(100 * (1 - avail / total))
             root.memTotalK = total; root.memUsedK = total - avail
-            root.swapUsedK = Number(t.match(/SwapTotal:\s+(\d+)/)[1]) - Number(t.match(/SwapFree:\s+(\d+)/)[1])
+            const free = Number(t.match(/MemFree:\s+(\d+)/)[1])
+            root.memFreeK = free; root.memCachedK = Math.max(0, avail - free)
         }
     }
 
@@ -225,7 +229,7 @@ Singleton {
     }
     onDetailChanged: {
         if (detail === "net") { if (rush === "") { lastNet = null; rxRate = 0; txRate = 0 } ipProc.running = true }
-        if (detail === "mem") memFile.reload()
+        if (detail === "mem") { memFile.reload(); hungryProc.running = true }
         if (detail === "disk") df.running = true
     }
     Timer {
@@ -294,6 +298,16 @@ Singleton {
         running: true
         command: ["sh", "-c", "for z in /sys/class/thermal/thermal_zone*; do [ \"$(cat $z/type)\" = x86_pkg_temp ] && echo $z/temp && break; done"]
         stdout: StdioCollector { onStreamFinished: tempFile.path = text.trim() }
+    }
+    Process {
+        id: hungryProc
+        command: [Quickshell.shellDir + "/hungry.py"]
+        stdout: StdioCollector { onStreamFinished: {
+            const f = text.trim().split("\t")
+            if (f.length !== 2) return
+            root.hungry = DesktopEntries.heuristicLookup(f[0])?.name ?? f[0]
+            root.hungryK = Number(f[1])
+        } }
     }
     Process {
         id: ipProc

@@ -87,7 +87,7 @@ Item {
             expandable: true
             glyph: 0xF035B; label: Sys.mem + "%"; value: Sys.mem
             detail1: Sys.gib(Sys.memUsedK) + " of " + Sys.gib(Sys.memTotalK) + " GiB"
-            detail2: Sys.gib(Sys.swapUsedK) + " GiB swapped"
+            detail2: Sys.gib(Sys.memFreeK) + " free · " + Sys.gib(Sys.memCachedK) + " cached" + (Sys.hungry ? " · " + Sys.hungry + " " + Sys.gib(Sys.hungryK) : "")
             line: Sys.mem > 90 ? Theme.red : Theme.tint(pos, Theme.lineC)
             onClicked: Sys.launch("kitty btop")
         }
