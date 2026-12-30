@@ -15,6 +15,7 @@ PanelWindow {
     screen: modelData
     anchors { top: true; left: true; right: true }
     // The corner hangs below the bar, in the gap that windows leave anyway
+    property alias calendarOpen: calendar.visible
     implicitHeight: h + corner.width
     exclusiveZone: stowed ? 0 : h
     mask: Region {                      // the rest lets clicks through

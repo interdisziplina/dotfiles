@@ -8,6 +8,7 @@ the window title and into the gauges. Everything else branches off that line.
 |---|---|---|
 | Workspaces, title, gauges, tray, date | the bar, on every screen | always there |
 | Moving a window to another workspace | its icon in the bar | drag it onto another station; let go elsewhere to leave it |
+| Sharing one workspace with a beamer | the projector sign at its station; a snowflake while the picture is frozen | right click a station, or "Share" in the control centre |
 | Launcher: apps, recent files, sums, clipboard | branches off the bar | `Super+D` |
 | Calendar, travel log, missed notifications | under the date | click the date |
 | Control centre: switches, sliders, timer, themes, power | under the terminus | click the round sign at the right end |
@@ -37,6 +38,8 @@ and `Centre`, which move to the screen where they are needed.
 |---|---|
 | `Sys.qml`, `hungry.py` | CPU, memory, disk, network, sound, brightness, battery, media player; starting programs; finding icons; `hungry.py` finds the app using the most memory, on hover only |
 | `Modes.qml` | control centre open or not, bars put away, stay awake, night light, timer |
+| `Displays.qml` | a second monitor: extend, mirror, or only one of the two; remembered for each monitor |
+| `Sharing.qml` | the workspace shared with a beamer: moves it between the two screens |
 | `Notes.qml` | the notification server, what is on screen, what was missed, "Quiet" |
 | `Apps.qml` | installed apps, how often each is started, search and ranking, all launcher results together |
 | `Places.qml`, `places.py` | recent files and folders, which apps open them, file actions |
@@ -61,6 +64,7 @@ and `Centre`, which move to the screen where they are needed.
 | `Centre.qml` → `SwitchRow.qml`, `Switch.qml`, `Rail.qml` | the control centre |
 | `Launcher.qml` → `Stops.qml` | the launcher and its two lists |
 | `NoteLine.qml` → `NoteCard.qml`, `Entry.qml` | notifications on screen; `Entry` is the data of one |
+| `Beamer.qml` → `LateCopy.qml` | what covers the beamer while its workspace is open on the laptop |
 | `Ribbon.qml`, `Track.qml` | one stripe of a line; a plain piece of track |
 
 ## Commands
@@ -70,6 +74,8 @@ qs ipc call launcher toggle
 qs ipc call centre   toggle | awake | night | timer 25      (timer 0 cancels)
 qs ipc call notes    dismiss | clear | dnd
 qs ipc call recorder stop
+qs ipc call displays set extend | mirror | laptop | external
+qs ipc call sharing  toggle                                 the workspace in view
 qs ipc call theme    set moss | next | list
 qs log                                                      errors and warnings
 ```
@@ -85,12 +91,13 @@ Nothing personal lies in this folder.
 | `~/.local/state/metro-launcher.json` | how often each app was started |
 | `~/.local/state/metro-places.json` | up to 100 paths opened from the launcher, and the apps picked for each file type |
 | `~/.local/state/metro-travel.json` | per day: seconds per workspace, number of trips. No titles or apps |
+| `~/.local/state/metro-displays.json` | the arrangement chosen for each monitor, by the name and serial number it gives |
 | `~/.local/state/metro-lock.conf` | colours for hyprlock, written whenever the theme changes |
 | `~/.local/state/metro-calc/` | qalc's settings, apart from your own |
 | `$XDG_RUNTIME_DIR/metro-clips-*/` | the clipboard history: in memory, gone after a restart |
 | `~/Videos/Recordings/` | screen recordings |
 
-Notifications are never written to disk. Timer, stay awake, night light, Quiet and a bar put away survive a
+Notifications are never written to disk. Timer, stay awake, night light, Quiet, a shared workspace and a bar put away survive a
 reload of the bar, not a restart (`PersistentProperties`). A travel log that cannot be read is
 put aside as `metro-travel.json.damaged`, and a recording is finished properly when the bar
 reloads.
@@ -107,6 +114,7 @@ reloads.
 | Music position | as often as the train moves a pixel, at most once a second, only while playing |
 | Notification countdown | 15 times a second, only while a card counts down |
 | Clipboard | `wl-paste` waits for the next copy |
+| Copy for the beamer | every frame, only while the shared workspace is open on the laptop |
 | Brightness | `udevadm` waits for the next change |
 
 CPU, memory, network and disk rest after six minutes without input, when the screen is locked,
@@ -142,6 +150,8 @@ answer until the file is repaired. Some things to know:
 - **Focus a window with `Sys.focusWindow`.** Hyprland answers `activate()` only by marking it urgent.
 - **Icon and app lookups** must mention `DesktopEntries.applications.values.length`, or they are
   not repeated once the app list has loaded.
+- **Nothing private on the beamer.** Whatever new thing opens over the windows has to be named in
+  `Sharing.aside`, which stops the copy meanwhile.
 - **Colours** come from `Theme.tint(t, fallback)`, where `t` is the place along the bar from 0 to
   1. Then they work in all palettes, the ones that change along the line too.
 - **Try it in a copy** in a nested Hyprland session, with `Sys.launch` stubbed. A second bar in the

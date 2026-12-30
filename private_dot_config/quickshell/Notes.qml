@@ -48,14 +48,16 @@ Singleton {
     function show(e) {
         missed = missed.filter(x => x !== e)
         if (popups.includes(e)) { e.leaving = false; return }
-        if (dnd && !e.critical && !e.through) return miss(e)
+        if (dnd && !e.critical && !e.through || Sharing.copying && e.n) return miss(e)
         if (standing.length === 0)
-            screen = Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+            screen = Quickshell.screens.find(s => s.name === (Sharing.active ? Sharing.lap : Hyprland.focusedMonitor?.name)) ?? Quickshell.screens[0]
         e.leaving = false; e.left = e.total
         // urgent ones stay on top, so they never end up behind "+n more"
         const urgent = popups.filter(x => x.critical), rest = popups.filter(x => !x.critical)
         popups = e.critical ? [e].concat(urgent, rest) : urgent.concat([e], rest)
     }
+    // While the beamer shows a copy of the laptop, messages from apps are nobody else's business
+    Connections { target: Sharing; function onCopyingChanged() { if (Sharing.copying) root.standing.filter(e => e.n).forEach(e => root.leave(e, true)) } }
     // The bar's own messages: they stay until dismissed
     function post(props) {
         const e = entry.createObject(root, Object.assign({ total: 0, keep: false, through: true }, props))

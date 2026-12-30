@@ -25,13 +25,14 @@ Item {
         const there = windows.includes(carry.w)
         return carry.over === wsId ? n + !there : carry.from === wsId ? n - there : n
     }
-    readonly property bool open: count > 0 || here
+    readonly property bool shared: Sharing.ws === wsId      // with the beamer
+    readonly property bool open: count > 0 || here || shared
     readonly property int maxIcons: 5
     readonly property bool elsewhere: !here && (ws?.active ?? false)  // shown on another monitor
 
     // Where the width is heading, reckoned rather than read from the row, which gets there in steps. The train aims for this, not for the animated
     // width, so that it moves in one sweep instead of chasing a moving target.
-    readonly property real finalWidth: open ? 18 + number.implicitWidth + 25 * Math.min(count, maxIcons) + (count > maxIcons ? 5 + more.implicitWidth : 0) : 12
+    readonly property real finalWidth: open ? 18 + number.implicitWidth + (shared ? 5 + sign.width : 0) + 25 * Math.min(count, maxIcons) + (count > maxIcons ? 5 + more.implicitWidth : 0) : 12
     width: finalWidth
     height: Theme.barHeight
     Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
@@ -41,7 +42,8 @@ Item {
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.go()
+        acceptedButtons: Qt.LeftButton | Qt.RightButton      // right: share it with the beamer, or no longer
+        onClicked: e => { if (e.button === Qt.RightButton) Sharing.toggle(root.wsId); else if (root.shared && Sharing.paused) Sharing.resume(); else root.go() }
     }
 
     // empty stop
@@ -87,6 +89,15 @@ Item {
             text: root.wsId
             color: root.here || root.guest ? Theme.onTrainAt(root.pos) : Theme.soft
             font { family: Theme.font; pixelSize: 14; weight: Font.Bold }
+        }
+        Text {
+            id: sign
+            width: 16; horizontalAlignment: Text.AlignHCenter     // the same for both signs
+            visible: root.shared
+            anchors.verticalCenter: parent.verticalCenter
+            text: Theme.glyph(Sharing.paused ? 0xF0717 : 0xF042E)        // frozen: a snowflake; else a projector
+            color: Sharing.paused ? Theme.amber : root.here || root.guest ? Theme.onTrainAt(root.pos) : Theme.soft
+            font { family: Theme.glyphFont; pixelSize: 15 }
         }
         Repeater {
             model: ScriptModel { values: root.windows.slice(0, root.maxIcons) }

@@ -9,6 +9,7 @@ import Quickshell
 
 ShellRoot {
     readonly property int travelling: Travel.current      // keeps the travel log from the start
+    readonly property bool several: Displays.several     // and the second screen as it was last time
     Variants {
         model: Quickshell.screens
         Bar {}
@@ -16,4 +17,5 @@ ShellRoot {
     NoteLine {}
     Launcher {}
     Centre {}
+    Beamer {}
 }

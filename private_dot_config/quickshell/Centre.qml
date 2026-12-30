@@ -203,6 +203,21 @@ PanelWindow {
                             { t: "+ Mic", on: Recorder.sound === "mic", f: () => { Recorder.sound = Recorder.sound === "mic" ? "" : "mic" } }
                         ]
                     }
+                    Switch {            // only with a second monitor
+                        id: displays
+                        visible: Displays.several
+                        mode: "wide"; modeWidth: parent.width
+                        pos: switches.pos
+                        glyph: on ? 0xF037A : 0xF0379
+                        label: "Screens"
+                        detail: Sharing.active ? "Sharing workspace " + Sharing.ws : Displays.names
+                        on: Displays.mode !== "extend" || Sharing.active
+                        onToggled: if (on) Displays.choose("extend")
+                        choices: [["Extend", "extend"], ["Mirror", "mirror"], ["Laptop", "laptop"], ["External", "external"]]
+                            .map(c => ({ t: c[0], on: Displays.mode === c[1] && !Sharing.active, f: () => Displays.choose(c[1]) }))
+                            // the workspace in view here; Extend ends it
+                            .concat([{ t: "Share", on: Sharing.active, f: () => { Modes.open = false; Sharing.start(Sharing.current()) } }])
+                    }
                 }
 
                 Column {
