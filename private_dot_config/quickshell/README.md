@@ -50,7 +50,7 @@ and `Centre`, which move to the screen where they are needed.
 | `Travel.qml` | the travel log: time per workspace and day |
 | `Theme.qml` | palettes, colour functions, measurements, fonts; also writes the lock screen's colours |
 | `Feasts.qml` | which holiday it is, and the colours of its decorations |
-| `Birthdays.qml` | whose birthday it is: some 400 people from mathematics, computing, science, philosophy and a little beyond, in `birthdays.json`, and their signs in `signs.json` |
+| `Birthdays.qml` | whose birthday it is: some 430 people from mathematics, computing, science, philosophy and a little beyond, in `birthdays.json`, and their signs in `signs.json` |
 | `Lines.qml` | the small talk, picked at random |
 
 **What you see**

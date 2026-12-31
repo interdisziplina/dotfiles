@@ -28,25 +28,26 @@ mouse to $(cell 23) wait .3; expect "others are still shown while pointed at" "$
 mouse to $((X + 150)) $line wait .3; expect "then the kept ones again" "$three" "$(shown)"
 mouse to $(cell 2) wait .1 click to $((X + 150)) $line wait .3; expect "a second click lets go" "$pi" "$(shown)"
 expect "and the travel log is the week's again" "This week" "$(js calendar.travel.label)"
-mouse to $(cell 10) wait .1 click wait .1 to $((X + 150)) $line wait .3
-expect "a day without birthdays can be kept too" "10 " "$(js calendar.held) $(shown)"
-expect "with its travel log" "Thu, 11 March" "$(js calendar.travel.label)"
+free=$(js '[5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22].find(d => !Birthdays.on(new Date(2027, 2, d)).length)')     # a day in March without birthdays
+mouse to $(cell $((free - 1))) wait .1 click wait .1 to $((X + 150)) $line wait .3
+expect "a day without birthdays can be kept too" "$((free - 1)) " "$(js calendar.held) $(shown)"
+expect "with its travel log" "$(LC_ALL=C date -d "2027-03-$free" "+%a, %-d March")" "$(js calendar.travel.label)"
 mouse to $(cell 2) wait .1 click wait .1
 mouse to $((X + 150)) $((line + 42)) wait .1 click wait .3
 shot bar birthdays-bar >/dev/null; expect "a click opens the article" 1 "$(grep -cF "OPEN,$(js 'Birthdays.link(Birthdays.on(new Date(2027, 2, 3))[1])')" "$RUN/log")"
 expect "and closes the calendar" false "$(js calendar.visible)"
 js 'calendar.visible = true' >/dev/null; sleep .4; expect "opened again: today's" "$pi" "$(shown)"
 js 'calendar.offset = 1' >/dev/null; sleep .3; expect "another month: nobody until pointed at" "" "$(shown)"; shot calendar.face birthdays-april >/dev/null
-js 'calendar.offset = 0; calendar.today = new Date(2027, 2, 11)' >/dev/null; sleep .3; expect "a day without" "" "$(shown)"
+js 'calendar.offset = 0; calendar.today = new Date(2027, 2, '$free')' >/dev/null; sleep .3; expect "a day without" "" "$(shown)"
 wide=$(js 'const m = calendar.births.width - 30 - 68; let bad = []; const t = Qt.createQmlObject("import QtQuick; TextMetrics { font { family: \"Inter Display\"; pixelSize: 13; weight: Font.Medium } }", calendar.face); for (const p of Birthdays.people) { t.text = p.name; if (t.width > m) bad.push(p.name) } bad.join(" ")')
 expect "all names fit" "" "$wide"
 # New people and drawings show up by themselves: without a change to a QML file nothing else reloads
-python3 - "$RUN/qs" <<'EOF'
+python3 - "$RUN/qs" "$free" <<'EOF'
 import json, sys
 for f in ("birthdays", "signs"):
     p = f"{sys.argv[1]}/{f}.json"; d = json.load(open(p))
     if f == "signs": d["Test Person"] = {"width": 24, "shapes": [{"d": "M0 0 H24", "stroke": "line", "width": 2}]}
-    else: d.append({"name": "Test Person", "born": "1900-03-11", "sign": "T", "line": "maths"})
+    else: d.append({"name": "Test Person", "born": "1900-03-%02d" % int(sys.argv[2]), "sign": "T", "line": "maths"})
     json.dump(d, open(p, "w"))
 EOF
 sleep .8; expect "somebody new shows up at once" "Test Person" "$(shown)"; expect "with a drawing" 24 "$(js 'Birthdays.drawing({ name: "Test Person" })?.width')"
