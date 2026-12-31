@@ -10,6 +10,9 @@ record control LAPTOP; focus 5; sleep 1; focus 8; sleep 2; recorded
 expect "the check would notice" true "$(awk -v r="$(frames control red)" 'BEGIN { print (r > 500 ? "true" : "false") }')"
 record go; for _ in 1 2; do focus 5; sleep 1.5; focus 8; sleep 2.2; done; recorded; clean go "back and forth"
 record quick; for _ in 1 2 3; do focus 5; sleep .3; focus 8; sleep .35; done; sleep 2.5; recorded; clean quick "in a hurry"
+# Gone again the very moment the copy starts to fade away, and back at once
+js '(() => { const f = () => { if (Sharing.phase !== "entering") return; Sharing.phaseChanged.disconnect(f); Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.focus({ workspace = 5 })"]) }; Sharing.phaseChanged.connect(f) })()' >/dev/null
+record fade; focus 5; sleep .3; focus 8; sleep .8; focus 8; sleep 2.2; recorded; clean fade "while the copy fades"
 record over; ipc launcher toggle; sleep .5; expect "launcher freezes it" true "$(js Sharing.paused)"; ipc launcher toggle; sleep .8
 ipc centre toggle; sleep .6; ipc centre toggle; sleep .8; js 'calendar.visible = true' >/dev/null; sleep .4; js 'calendar.visible = false' >/dev/null; sleep .8
 qs -p "$HERE/layer.qml" >/dev/null 2>&1 & l=$!; sleep .9; expect "so do foreign popups" true "$(js Sharing.paused)"; kill $l; sleep .9

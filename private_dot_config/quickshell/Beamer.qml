@@ -37,13 +37,13 @@ PanelWindow {
     ScreencopyView {
         id: still
         anchors.fill: parent
-        property bool wanted: false     // until it has faded away
+        property bool wanted: false     // until it has faded away; off and on again takes a new picture
         captureSource: wanted ? win.beamer : null
         opacity: Sharing.still && hasContent ? 1 : 0
         Behavior on opacity { enabled: !Sharing.still; NumberAnimation { duration: 300 } }
         onHasContentChanged: if (hasContent && Sharing.still) shutter.restart()
     }
-    Connections { target: Sharing; function onStillChanged() { if (Sharing.still) { gone.stop(); still.wanted = true } else gone.restart() } }
+    Connections { target: Sharing; function onStillChanged() { if (Sharing.still) { gone.stop(); still.wanted = false; still.wanted = true } else gone.restart() } }
     Timer { id: gone; interval: 400; onTriggered: still.wanted = false }
     Timer { id: shutter; interval: 80; onTriggered: Sharing.covered() }    // on screen by now
 }

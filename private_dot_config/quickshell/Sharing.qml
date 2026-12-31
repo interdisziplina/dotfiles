@@ -29,7 +29,8 @@ Singleton {
     readonly property string beam: Displays.others[0]?.name ?? ""
 
     property string phase: "off"        // off | there | entering | here | leaving
-    readonly property bool copying: phase === "entering" || phase === "here"
+    // Not before it is meant to be seen: when coming back quickly, the last copy may still be fading away
+    readonly property bool copying: phase === "entering" && shown || phase === "here"
     property bool still: false          // take a picture of the beamer and show it
     property bool shown: false          // the copy
     // What is only meant for the laptop stops the copy: launcher, control centre, calendar, scratchpad
@@ -75,7 +76,7 @@ Singleton {
         if (active && phase === "off") {
             if (kept.lost > 0 && Date.now() - kept.lost > 300000) { kept.lost = 0; kept.ws = 0; return }
             kept.lost = 0
-            phase = "entering"; still = false; shown = false; waiting = false; foreign = []
+            phase = "entering"; still = false; shown = false; moved = false; waiting = false; foreign = []
             look.running = true         // the scratchpad may be open already
             run(island())
             settle.go(700, begin)
@@ -119,29 +120,31 @@ Singleton {
         settle.go(400, () => { phase = "there"; check() })
     }
     function enter() {
-        phase = "entering"
+        phase = "entering"; moved = false
         still = true                    // Beamer.qml calls covered() when it shows
-        settle.go(400, () => { still = false; covered() })     // or without, should there be no picture
+        settle.go(600, () => { still = false; covered() })     // or without, should there be no picture
     }
     function covered() {
-        if (phase !== "entering" || shown) return
+        if (phase !== "entering" || moved) return
         if (Hyprland.focusedMonitor?.name === lap && current() !== kept.ws) {
             // Changed their mind: nothing has moved yet
             settle.stop()
             still = false; phase = "there"
             return
         }
-        shown = true
+        moved = true
+        shown = still                   // with nothing to cover the laptop's slide, the copy waits for its end
         run(move(true))
         settle.go(1100, arrived)        // the laptop's slide takes 0.6 s, and the copy comes late
     }
+    property bool moved: false          // the workspace is on its way to the laptop
     property bool waiting: false        // for something to close, as there is no copy to show yet
     onFrozenChanged: if (!frozen && waiting) { waiting = false; settle.go(500, arrived) }
     function arrived() {
         waiting = false
         if (current() === kept.ws) {
             if (frozen && still) { waiting = true; return }
-            still = false; phase = "here"; check()
+            still = false; shown = true; phase = "here"; check()
             return
         }
         // Gone again already: the still picture stays until the workspace is back behind it
@@ -167,7 +170,7 @@ Singleton {
             const d = e.data.split(",")
             if (e.name === "workspacev2") {
                 Qt.callLater(root.check)
-                if (root.phase === "entering" && root.still) { if (root.shown) settle.restart() }     // let it come to rest first
+                if (root.phase === "entering" && (root.still || !root.shown)) { if (root.moved) settle.restart() }     // let it come to rest first
                 else if (root.copying && Number(d[0]) !== kept.ws && Hyprland.focusedMonitor?.name !== root.beam) root.leave()
             }
             else if (e.name === "activespecial") { if (d[d.length - 1] === root.lap) root.special = d[0]; look.running = true }
