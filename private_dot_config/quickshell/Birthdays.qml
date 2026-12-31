@@ -20,6 +20,7 @@ Singleton {
         for (const p of people) { const day = p.born.slice(5); if (!o[day]) o[day] = []; o[day].push(p) }
         return o
     }
+    readonly property int most: Math.max(0, ...Object.values(byDay).map(l => l.length))      // on one day
     function on(date) { return byDay[Qt.formatDate(date, "MM-dd")] ?? [] }
     function colour(p) { return Feasts.colour(lines.indexOf(p.line)) }
     function link(p) { return "https://" + (p.wiki ?? "en") + ".wikipedia.org/wiki/" + encodeURIComponent((p.page ?? p.name).replace(/ /g, "_")) }

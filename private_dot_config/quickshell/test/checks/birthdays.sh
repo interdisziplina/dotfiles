@@ -15,13 +15,15 @@ pi=$(on 3 14); expect "Einstein's birthday" 1 "$(grep -c 'Albert Einstein' <<< "
 expect "today's" "$pi" "$(shown)"; shot calendar.face birthdays-today >/dev/null
 read -r X Y <<< "$(js 'calendar.anchor.rect.x + " " + calendar.anchor.rect.y')"; X=${X%.*}; Y=${Y%.*}
 cell() { echo $((X + 48 + 34 * ($1 % 7))) $((Y + 84 + 29 * ($1 / 7))); }     # March 2027 starts on a Monday: the 1st is 0
-tall=$(js calendar.implicitHeight)
-mouse to $(cell 2) wait .5
+high() { js 'Math.round(calendar.face.height)'; }; full=$(js 'calendar.births.heightOf(calendar.places) - calendar.births.heightOf(calendar.born.length)')
+low=$(high); mouse to $(cell 2) wait .5
 expect "of the day pointed at" "$three" "$(shown)"; shot calendar.face birthdays-three >/dev/null
-expect "nothing moved" "$tall" "$(js calendar.implicitHeight)"
+expect "pointing at days makes room for the fullest" $((low + full)) "$(high)"
+mouse to $(cell 23) wait .1; expect "nothing moves from day to day" $((low + full)) "$(high)"; mouse to $(cell 2) wait .1
 line=$((Y + $(js 'Math.round(calendar.births.y)') + 29))
 mouse to $((X + 150)) $line wait .3
 expect "gone when the pointer leaves" "$pi" "$(shown)"
+sleep .4; expect "and as low as before" "$low" "$(high)"
 mouse to $(cell 2) wait .1 click wait .1 to $((X + 150)) $line wait .3
 expect "a click on the day keeps them" "$three" "$(shown)"
 mouse to $(cell 23) wait .3; expect "others are still shown while pointed at" "$(on 3 24)" "$(shown)"
@@ -37,7 +39,11 @@ mouse to $((X + 150)) $((line + 42)) wait .1 click wait .3
 shot bar birthdays-bar >/dev/null; expect "a click opens the article" 1 "$(grep -cF "OPEN,$(js 'Birthdays.link(Birthdays.on(new Date(2027, 2, 3))[1])')" "$RUN/log")"
 expect "and closes the calendar" false "$(js calendar.visible)"
 js 'calendar.visible = true' >/dev/null; sleep .4; expect "opened again: today's" "$pi" "$(shown)"
-js 'calendar.offset = 1' >/dev/null; sleep .3; expect "another month: nobody until pointed at" "" "$(shown)"; shot calendar.face birthdays-april >/dev/null
+js 'calendar.offset = 1' >/dev/null; sleep .3; expect "another month: still today's" "$pi April" "$(shown) $(js calendar.travel.label)"; shot calendar.face birthdays-april >/dev/null
+js 'calendar.offset = 0' >/dev/null; sleep .3; mouse to $(cell 2) wait .1 click wait .1 to $((X + 150)) $((Y + 25)) wait .3; js 'calendar.offset = 2' >/dev/null; sleep .3
+expect "a day clicked stays too" "$three, Wed, 3 March" "$(shown), $(js calendar.travel.label)"
+js 'calendar.offset = 0' >/dev/null; sleep .3; expect "and is marked again when back" 2 "$(js calendar.held)"
+mouse to $(cell 2) wait .1 click wait .1 to $((X + 150)) $((Y + 25)) wait .3; expect "until clicked again" "$pi" "$(shown)"
 js 'calendar.offset = 0; calendar.today = new Date(2027, 2, '$free')' >/dev/null; sleep .3; expect "a day without" "" "$(shown)"
 wide=$(js 'const m = calendar.births.width - 30 - 68; let bad = []; const t = Qt.createQmlObject("import QtQuick; TextMetrics { font { family: \"Inter Display\"; pixelSize: 13; weight: Font.Medium } }", calendar.face); for (const p of Birthdays.people) { t.text = p.name; if (t.width > m) bad.push(p.name) } bad.join(" ")')
 expect "all names fit" "" "$wide"

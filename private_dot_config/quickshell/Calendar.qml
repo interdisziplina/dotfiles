@@ -1,5 +1,6 @@
 // The popup under the date: a month, the travel log and what was missed.
 // Scroll or click the arrows for other months.
+// It is only as tall as it has to be. Pointing at the days makes room for the fullest one in view.
 import QtQuick
 import QtQuick.Shapes
 import Quickshell
@@ -10,23 +11,29 @@ PopupWindow {
     property int offset: 0              // months from now
     readonly property date first: new Date(today.getFullYear(), today.getMonth() + offset, 1)
     readonly property int lead: (first.getDay() + 6) % 7    // weeks start on Monday
-    onVisibleChanged: if (visible) { offset = 0; looked = -1; held = -1; notes.calm = Lines.pick("calm") }
+    onVisibleChanged: { moving = false; roomy = false; if (visible) { offset = 0; looked = -1; kept = null; notes.calm = Lines.pick("calm"); settle.restart() } }
 
-    implicitWidth: 300; implicitHeight: travel.y + travel.height + notes.height
+    // The window keeps the height it needs at most, and only the face in it moves: resizing a window in every frame flickers
+    implicitWidth: 300; implicitHeight: births.y + births.heightOf(Birthdays.most) + travel.height + notes.height
     color: "transparent"
+    mask: Region { item: face }         // the rest lets clicks through
     grabFocus: true
 
     // The travel log: of the day pointed at, else of the one clicked, else of this week, or of the month if turned to another
     property int looked: -1             // the day under the pointer, counted from the first one shown
-    property int held: -1               // the one clicked
-    onOffsetChanged: held = -1
-    readonly property int asked: looked >= 0 ? looked : held
+    property var kept: null             // the date clicked; stays when turning to other months
+    readonly property int held: kept ? Math.round((kept - dayAt(0)) / 86400000) : -1     // where it is in this one, if at all
+    readonly property var asked: looked >= 0 ? dayAt(looked) : kept
     readonly property date monday: new Date(today.getFullYear(), today.getMonth(), today.getDate() - (today.getDay() + 6) % 7)
     function dayAt(i) { return new Date(first.getFullYear(), first.getMonth(), 1 - lead + i) }
 
     // Birthdays: of the day pointed at, else of the one clicked, else of today
-    readonly property var born: asked >= 0 ? Birthdays.on(dayAt(asked)) : offset === 0 ? Birthdays.on(today) : []
-    // Room for the fullest day in view, so that nothing moves while pointing at days
+    readonly property var born: Birthdays.on(asked ?? today)
+    // While pointing at days there is room for the fullest one in view, so that nothing moves from day to day
+    property bool roomy: false
+    property bool moving: false         // it opens at its size; only changes after that are seen
+    Timer { id: settle; interval: 50; onTriggered: root.moving = true }
+    Timer { id: tidy; interval: 200; onTriggered: root.roomy = false }     // not when only brushing the edge
     readonly property int places: Math.max(...Array.from({ length: 42 }, (_, i) => Birthdays.on(dayAt(i)).length))
 
     property alias face: face
@@ -34,7 +41,7 @@ PopupWindow {
     property alias births: births
     Rectangle {
         id: face
-        anchors.fill: parent
+        width: parent.width; height: travel.y + travel.height + notes.height
         radius: 16
         color: Theme.panel
         border { width: 2; color: Theme.ring }
@@ -72,6 +79,7 @@ PopupWindow {
         Grid {
             x: 31; y: 46
             columns: 7
+            HoverHandler { onHoveredChanged: if (hovered) { tidy.stop(); root.roomy = true } else tidy.restart() }
             Repeater {
                 model: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
                 Text {
@@ -96,7 +104,7 @@ PopupWindow {
                         onHoveredChanged: if (hovered) root.looked = index; else if (root.looked === index) root.looked = -1
                     }
                     // Keeps the day in view, birthdays or not; once more: back to today
-                    TapHandler { onTapped: root.held = root.held === index ? -1 : index }
+                    TapHandler { onTapped: root.kept = root.held === index ? null : parent.day }
                     Text {
                         anchors.centerIn: parent
                         text: parent.day.getDate()
@@ -134,8 +142,10 @@ PopupWindow {
         Item {                          // whose birthday it is, one stop each; a click opens Wikipedia
             id: births
             readonly property int row: 42
-            y: feast.y + feast.height; width: parent.width; height: root.places ? row * root.places + 14 : 0
-            visible: height > 0
+            function heightOf(n) { return n ? row * n + 14 : 0 }
+            y: feast.y + feast.height; width: parent.width; height: heightOf(root.roomy ? root.places : root.born.length)
+            Behavior on height { enabled: root.moving; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+            visible: height > 0; clip: true
             Rectangle { x: 16; width: parent.width - 32; height: 1; color: Theme.platform }
             Rectangle { x: 45; y: 29; width: 2; height: births.row * (root.born.length - 1); visible: height > 0; color: Theme.platform }
             Repeater {
@@ -210,9 +220,9 @@ PopupWindow {
         TravelMap {
             id: travel
             y: births.y + births.height; width: parent.width
-            label: root.asked >= 0 ? Qt.formatDate(root.dayAt(root.asked), "ddd, d MMMM") : root.offset === 0 ? "This week" : Qt.formatDate(root.first, "MMMM")
+            label: root.asked ? Qt.formatDate(root.asked, "ddd, d MMMM") : root.offset === 0 ? "This week" : Qt.formatDate(root.first, "MMMM")
             log: !root.visible ? { t: {}, n: 0, most: 0 }
-                : root.asked >= 0 ? Travel.sum(root.dayAt(root.asked), 1)
+                : root.asked ? Travel.sum(root.asked, 1)
                 : root.offset === 0 ? Travel.sum(root.monday, 7)
                 : Travel.sum(root.first, new Date(root.first.getFullYear(), root.first.getMonth() + 1, 0).getDate())
         }

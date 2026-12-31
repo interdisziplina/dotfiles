@@ -10,7 +10,7 @@ the window title and into the gauges. Everything else branches off that line.
 | Moving a window to another workspace | its icon in the bar | drag it onto another station; let go elsewhere to leave it |
 | Sharing one workspace with a beamer | the projector sign at its station; a snowflake while the picture is frozen | right click a station's number, "Share" in the control centre, or `Super+Shift+M` for the one in view |
 | Launcher: apps, recent files, sums, clipboard | branches off the bar | `Super+D` |
-| Calendar, today's holiday, birthdays, travel log, missed notifications | under the date | click the date; point at a day for its birthdays and travels, click it to keep them, click a name for Wikipedia |
+| Calendar, today's holiday, birthdays, travel log, missed notifications | under the date | click the date; point at a day for its birthdays and travels (it makes room meanwhile), click it to keep them, click a name for Wikipedia |
 | Control centre: switches, sliders, timer, themes, power | under the terminus | click the round sign at the right end |
 | Putting the bar away, on this screen | the corner below its left end | click it; click the top left corner of the screen to bring it back |
 | Notifications | branch line down the right edge | arrive by themselves |
