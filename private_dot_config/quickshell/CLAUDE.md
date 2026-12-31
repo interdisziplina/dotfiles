@@ -50,7 +50,7 @@ test/bar install                # into place, new files first; then deletes the 
 
 - `test/lib.sh` has all the commands (`win`, `plug`, `unplug`, `record`, `frames`, `player`, `net` …),
   `test/Tester.qml` the names that `js` and `shot` know. Without a copy, the installed bar is tested.
-- Checks: `stations`, `corner`, `launcher`, `notes`, `gauges`, `centre`, `displays`, `sharing`, `feasts`.
+- Checks: `stations`, `corner`, `launcher`, `notes`, `gauges`, `centre`, `displays`, `sharing`, `feasts`, `birthdays`.
   Run the ones a change can touch while working, and all before installing.
 - Only one session runs at a time, so do not run checks in parallel. All of them take longer than
   two minutes: give the command a longer timeout or run it in the background.

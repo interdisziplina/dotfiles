@@ -15,6 +15,7 @@ stub("Modes.qml", 'Quickshell.execDetached(["loginctl"', 'console.log(["LOCK"')
 stub("Modes.qml", 'Quickshell.execDetached(["pw-play"', 'console.log(["PLAY"')
 stub("Modes.qml", '"hyprsunset", "-t", String(saved.warmth)]', '"sleep", "1000"]')
 stub("Calendar.qml", "grabFocus: true", "grabFocus: false")
+stub("Calendar.qml", 'Quickshell.execDetached(["xdg-open"', 'console.log(["OPEN"')
 # Made-up network counters (net in lib.sh)
 stub("Sys.qml", '"/proc/net/dev"', f'"{run}/net"')
 # The virtual screens; WAYLAND-1 is the hidden window of the session itself

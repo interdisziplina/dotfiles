@@ -9,18 +9,27 @@ PopupWindow {
     property int offset: 0              // months from now
     readonly property date first: new Date(today.getFullYear(), today.getMonth() + offset, 1)
     readonly property int lead: (first.getDay() + 6) % 7    // weeks start on Monday
-    onVisibleChanged: if (visible) { offset = 0; looked = -1; notes.calm = Lines.pick("calm") }
+    onVisibleChanged: if (visible) { offset = 0; looked = -1; held = -1; notes.calm = Lines.pick("calm") }
 
     implicitWidth: 300; implicitHeight: travel.y + travel.height + notes.height
     color: "transparent"
     grabFocus: true
 
-    // The travel log: of the day pointed at, else of this week, or of the month if turned to another
+    // The travel log: of the day pointed at, else of the one clicked, else of this week, or of the month if turned to another
     property int looked: -1             // the day under the pointer, counted from the first one shown
+    property int held: -1               // the one clicked
+    onOffsetChanged: held = -1
+    readonly property int asked: looked >= 0 ? looked : held
     readonly property date monday: new Date(today.getFullYear(), today.getMonth(), today.getDate() - (today.getDay() + 6) % 7)
     function dayAt(i) { return new Date(first.getFullYear(), first.getMonth(), 1 - lead + i) }
 
+    // Birthdays: of the day pointed at, else of the one clicked, else of today
+    readonly property var born: asked >= 0 ? Birthdays.on(dayAt(asked)) : offset === 0 ? Birthdays.on(today) : []
+    // Room for the fullest day in view, so that nothing moves while pointing at days
+    readonly property int places: Math.max(...Array.from({ length: 42 }, (_, i) => Birthdays.on(dayAt(i)).length))
+
     property alias face: face
+    property alias travel: travel
     Rectangle {
         id: face
         anchors.fill: parent
@@ -79,10 +88,13 @@ PopupWindow {
                     readonly property bool isToday: day.toDateString() === root.today.toDateString()
                     width: 34; height: 29; radius: 14
                     color: isToday ? Theme.tint(0.85, Theme.trainB) : hover.hovered ? Theme.platform : "transparent"
+                    border { width: root.held === index ? 1.5 : 0; color: Theme.soft }
                     HoverHandler {
                         id: hover
                         onHoveredChanged: if (hovered) root.looked = index; else if (root.looked === index) root.looked = -1
                     }
+                    // Keeps the day in view, birthdays or not; once more: back to today
+                    TapHandler { onTapped: root.held = root.held === index ? -1 : index }
                     Text {
                         anchors.centerIn: parent
                         text: parent.day.getDate()
@@ -117,12 +129,55 @@ PopupWindow {
                 }
             }
         }
+        Item {                          // whose birthday it is, one stop each; a click opens Wikipedia
+            id: births
+            y: feast.y + feast.height; width: parent.width; height: root.places ? 24 * root.places + 14 : 0
+            visible: height > 0
+            Rectangle { x: 16; width: parent.width - 32; height: 1; color: Theme.platform }
+            Rectangle { x: 46; y: 20; width: 2; height: 24 * (root.born.length - 1); visible: height > 0; color: Theme.platform }
+            Repeater {
+                model: root.born
+                Item {
+                    id: person
+                    required property var modelData
+                    required property int index
+                    readonly property color colour: Birthdays.colour(modelData)
+                    x: 20; y: 8 + 24 * index; width: births.width - 36; height: 24
+                    Rectangle {
+                        x: 27 - width / 2; anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(height, sign.implicitWidth + 10); height: 18; radius: 9
+                        color: Theme.ink
+                        border { width: 1.5; color: person.colour }
+                        Text {
+                            id: sign
+                            anchors.centerIn: parent
+                            text: person.modelData.sign; textFormat: Text.PlainText
+                            color: person.colour
+                            font { family: Theme.font; pixelSize: 11; weight: Font.DemiBold }
+                        }
+                    }
+                    Text {
+                        x: 60; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter
+                        text: person.modelData.name + ", " + person.modelData.born.slice(0, 4); textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: over.containsMouse ? Theme.text : Theme.soft
+                        font { family: Theme.font; pixelSize: 12; weight: Font.Medium }
+                    }
+                    MouseArea {
+                        id: over
+                        anchors.fill: parent
+                        hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: { Quickshell.execDetached(["xdg-open", Birthdays.link(person.modelData)]); root.visible = false }
+                    }
+                }
+            }
+        }
         TravelMap {
             id: travel
-            y: feast.y + feast.height; width: parent.width
-            label: root.looked >= 0 ? Qt.formatDate(root.dayAt(root.looked), "ddd, d MMMM") : root.offset === 0 ? "This week" : Qt.formatDate(root.first, "MMMM")
+            y: births.y + births.height; width: parent.width
+            label: root.asked >= 0 ? Qt.formatDate(root.dayAt(root.asked), "ddd, d MMMM") : root.offset === 0 ? "This week" : Qt.formatDate(root.first, "MMMM")
             log: !root.visible ? { t: {}, n: 0, most: 0 }
-                : root.looked >= 0 ? Travel.sum(root.dayAt(root.looked), 1)
+                : root.asked >= 0 ? Travel.sum(root.dayAt(root.asked), 1)
                 : root.offset === 0 ? Travel.sum(root.monday, 7)
                 : Travel.sum(root.first, new Date(root.first.getFullYear(), root.first.getMonth() + 1, 0).getDate())
         }
