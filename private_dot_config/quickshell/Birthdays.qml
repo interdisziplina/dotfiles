@@ -27,6 +27,8 @@ Singleton {
     readonly property var drawings: JSON.parse(art.text() || "{}")
     function drawing(p) { return drawings[p.name] ?? null }
 
-    FileView { id: art; path: Quickshell.shellDir + "/signs.json"; blockLoading: true; watchChanges: true; onFileChanged: reload() }
-    FileView { id: file; path: Quickshell.shellDir + "/birthdays.json"; blockLoading: true; watchChanges: true; onFileChanged: reload() }
+    FileView { id: art; path: Quickshell.shellDir + "/signs.json"; blockLoading: true; watchChanges: true; onFileChanged: written.restart() }
+    FileView { id: file; path: Quickshell.shellDir + "/birthdays.json"; blockLoading: true; watchChanges: true; onFileChanged: written.restart() }
+    // Read once the writing is done: in the middle of it there is only half a file, and the news of the rest can get lost
+    Timer { id: written; interval: 150; onTriggered: { art.reload(); file.reload() } }
 }
