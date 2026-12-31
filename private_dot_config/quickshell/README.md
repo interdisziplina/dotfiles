@@ -50,7 +50,7 @@ and `Centre`, which move to the screen where they are needed.
 | `Travel.qml` | the travel log: time per workspace and day |
 | `Theme.qml` | palettes, colour functions, measurements, fonts; also writes the lock screen's colours |
 | `Feasts.qml` | which holiday it is, and the colours of its decorations |
-| `Birthdays.qml` | whose birthday it is: some 240 people from mathematics, computing, science and philosophy, in `birthdays.json` |
+| `Birthdays.qml` | whose birthday it is: some 320 people from mathematics, computing, science and philosophy, in `birthdays.json`, and their signs in `signs.json` |
 | `Lines.qml` | the small talk, picked at random |
 
 **What you see**
@@ -179,5 +179,5 @@ answer until the file is repaired. Some things to know:
 - **A message from the bar:** `Notes.post({ app, glyph, summary, body, total, run })`.
 - **A holiday:** its day in `Feasts.fixed`, `Feasts.nerdy` (give way to feasts) or `Feasts.on`, and a picture by the same name in `motifs.json`;
   `Feasts.qml` describes the format. Few bold shapes, as they are 15 pixels large. Slight, and still.
-- **A birthday:** a line in `birthdays.json`; `Birthdays.qml` describes the format. The sign has at most five characters or so.
+- **A birthday:** a line in `birthdays.json`; `Birthdays.qml` describes the format. Its drawing goes into `signs.json`, a small figure or a formula as paths; without one, the few characters of `sign` are shown.
 - **More small talk:** a line in `Lines.qml`.

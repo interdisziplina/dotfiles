@@ -1,6 +1,7 @@
 // The popup under the date: a month, the travel log and what was missed.
 // Scroll or click the arrows for other months.
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
 
 PopupWindow {
@@ -30,6 +31,7 @@ PopupWindow {
 
     property alias face: face
     property alias travel: travel
+    property alias births: births
     Rectangle {
         id: face
         anchors.fill: parent
@@ -131,10 +133,11 @@ PopupWindow {
         }
         Item {                          // whose birthday it is, one stop each; a click opens Wikipedia
             id: births
-            y: feast.y + feast.height; width: parent.width; height: root.places ? 24 * root.places + 14 : 0
+            readonly property int row: 42
+            y: feast.y + feast.height; width: parent.width; height: root.places ? row * root.places + 14 : 0
             visible: height > 0
             Rectangle { x: 16; width: parent.width - 32; height: 1; color: Theme.platform }
-            Rectangle { x: 46; y: 20; width: 2; height: 24 * (root.born.length - 1); visible: height > 0; color: Theme.platform }
+            Rectangle { x: 45; y: 29; width: 2; height: births.row * (root.born.length - 1); visible: height > 0; color: Theme.platform }
             Repeater {
                 model: root.born
                 Item {
@@ -142,26 +145,58 @@ PopupWindow {
                     required property var modelData
                     required property int index
                     readonly property color colour: Birthdays.colour(modelData)
-                    x: 20; y: 8 + 24 * index; width: births.width - 36; height: 24
+                    readonly property var drawing: Birthdays.drawing(modelData)
+                    x: 16; y: 8 + births.row * index; width: births.width - 30; height: births.row
                     Rectangle {
-                        x: 27 - width / 2; anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(height, sign.implicitWidth + 10); height: 18; radius: 9
+                        x: 30 - width / 2; anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(height, (person.drawing?.width ?? sign.implicitWidth) + 14); height: 34; radius: 17
                         color: Theme.ink
                         border { width: 1.5; color: person.colour }
-                        Text {
+                        Item {
+                            anchors.centerIn: parent
+                            width: person.drawing?.width ?? 0; height: 24
+                            Repeater {
+                                model: person.drawing?.shapes ?? []
+                                Shape {
+                                    id: shape
+                                    required property var modelData
+                                    function role(name) { return !name ? "transparent" : name === "ink" ? Theme.ink : person.colour }
+                                    anchors.fill: parent
+                                    opacity: modelData.alpha ?? 1
+                                    preferredRendererType: Shape.CurveRenderer
+                                    ShapePath {
+                                        fillColor: shape.role(shape.modelData.fill)
+                                        strokeColor: shape.role(shape.modelData.stroke)
+                                        strokeWidth: shape.modelData.width ?? -1
+                                        capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
+                                        PathSvg { path: shape.modelData.d }
+                                    }
+                                }
+                            }
+                        }
+                        Text {                  // not drawn yet
                             id: sign
                             anchors.centerIn: parent
-                            text: person.modelData.sign; textFormat: Text.PlainText
+                            visible: !person.drawing
+                            text: person.modelData.sign ?? ""; textFormat: Text.PlainText
                             color: person.colour
-                            font { family: Theme.font; pixelSize: 11; weight: Font.DemiBold }
+                            font { family: Theme.font; pixelSize: 15; weight: Font.DemiBold }
                         }
                     }
-                    Text {
-                        x: 60; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter
-                        text: person.modelData.name + ", " + person.modelData.born.slice(0, 4); textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        color: over.containsMouse ? Theme.text : Theme.soft
-                        font { family: Theme.font; pixelSize: 12; weight: Font.Medium }
+                    Column {
+                        x: 68; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter
+                        Text {
+                            width: parent.width
+                            text: person.modelData.name; textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            color: over.containsMouse ? person.colour : Theme.text
+                            font { family: Theme.font; pixelSize: 13; weight: Font.Medium }
+                        }
+                        Text {
+                            text: person.modelData.born.slice(0, 4)
+                            color: Theme.soft
+                            font { family: Theme.font; pixelSize: 11; weight: Font.Medium }
+                        }
                     }
                     MouseArea {
                         id: over

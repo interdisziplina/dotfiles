@@ -2,9 +2,11 @@ pragma Singleton
 // Birthdays of people from mathematics, computing, science and philosophy, for the calendar.
 // They are data, in birthdays.json, sorted by day:
 //   name, born   the day as in our calendar (Gregorian)
-//   sign         what the person is known for, in a few characters
+//   sign         what the person is known for, in a few characters; shown while there is no drawing
 //   line         the field, see lines; each has a colour of its own
 //   page, wiki   title of the Wikipedia article if it is not the name, and its language if not "en"
+// The drawings are in signs.json, by name: shapes on a canvas 24 high and "width" wide. A shape has an SVG path d,
+// fill and stroke ("line", the colour of the field, or "ink", the ground), the stroke's width, and alpha.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -22,5 +24,9 @@ Singleton {
     function colour(p) { return Feasts.colour(lines.indexOf(p.line)) }
     function link(p) { return "https://" + (p.wiki ?? "en") + ".wikipedia.org/wiki/" + encodeURIComponent((p.page ?? p.name).replace(/ /g, "_")) }
 
-    FileView { id: file; path: Quickshell.shellDir + "/birthdays.json"; blockLoading: true }
+    readonly property var drawings: JSON.parse(art.text() || "{}")
+    function drawing(p) { return drawings[p.name] ?? null }
+
+    FileView { id: art; path: Quickshell.shellDir + "/signs.json"; blockLoading: true; watchChanges: true; onFileChanged: reload() }
+    FileView { id: file; path: Quickshell.shellDir + "/birthdays.json"; blockLoading: true; watchChanges: true; onFileChanged: reload() }
 }
