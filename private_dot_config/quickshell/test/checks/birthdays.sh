@@ -5,25 +5,27 @@ expect "nobody twice" 0 "$(js 'Birthdays.people.length - new Set(Birthdays.peopl
 expect "a sign for each, no two alike in a field" "" "$(js 'const s = Birthdays.people.map(p => p.line + p.sign); s.filter((x, i) => s.indexOf(x) !== i).join(" ")')"
 expect "a drawing for each, and none too wide" "" "$(js 'Birthdays.people.filter(p => { const d = Birthdays.drawing(p); return !d || !d.shapes.length || d.width > 44 }).map(p => p.name).join(" ")')"
 expect "no drawing without a person" "" "$(js 'Object.keys(Birthdays.drawings).filter(n => !Birthdays.people.some(p => p.name === n)).join(" ")')"
-expect "oldest first" "Georg Cantor, Emil Artin, Otto Schreier" "$(js 'Birthdays.on(new Date(2027, 2, 3)).map(p => p.name).join(", ")')"
+expect "oldest first" "" "$(js 'Object.values(Birthdays.byDay).filter(l => l.some((p, i) => i && p.born < l[i - 1].born)).map(l => l[0].name).join(" ")')"
+on() { js "Birthdays.on(new Date(2027, $1 - 1, $2)).map(p => p.name).join(\", \")"; }     # who it should be, from the data
+three=$(on 3 3); expect "Cantor, Artin and Schreier share a day" 3 "$(grep -oE 'Georg Cantor|Emil Artin|Otto Schreier' <<< "$three" | wc -l)"
 expect "links" "https://en.wikipedia.org/wiki/Kurt_G%C3%B6del" "$(js 'Birthdays.link(Birthdays.people.find(p => p.name === "Kurt Gödel"))')"
 shown() { js 'const t = texts(calendar.face); Birthdays.people.filter(p => t.includes(p.name)).map(p => p.name).join(", ")'; }
 js 'calendar.today = new Date(2027, 2, 14); calendar.visible = true' >/dev/null; sleep .6
-pi=$(js 'Birthdays.on(new Date(2027, 2, 14)).map(p => p.name).join(", ")'); expect "Einstein's birthday" 1 "$(grep -c 'Albert Einstein' <<< "$pi")"
+pi=$(on 3 14); expect "Einstein's birthday" 1 "$(grep -c 'Albert Einstein' <<< "$pi")"
 expect "today's" "$pi" "$(shown)"; shot calendar.face birthdays-today >/dev/null
 read -r X Y <<< "$(js 'calendar.anchor.rect.x + " " + calendar.anchor.rect.y')"; X=${X%.*}; Y=${Y%.*}
 cell() { echo $((X + 48 + 34 * ($1 % 7))) $((Y + 84 + 29 * ($1 / 7))); }     # March 2027 starts on a Monday: the 1st is 0
 tall=$(js calendar.implicitHeight)
 mouse to $(cell 2) wait .5
-expect "of the day pointed at" "Georg Cantor, Emil Artin, Otto Schreier" "$(shown)"; shot calendar.face birthdays-three >/dev/null
+expect "of the day pointed at" "$three" "$(shown)"; shot calendar.face birthdays-three >/dev/null
 expect "nothing moved" "$tall" "$(js calendar.implicitHeight)"
 line=$((Y + $(js 'Math.round(calendar.births.y)') + 29))
 mouse to $((X + 150)) $line wait .3
 expect "gone when the pointer leaves" "$pi" "$(shown)"
 mouse to $(cell 2) wait .1 click wait .1 to $((X + 150)) $line wait .3
-expect "a click on the day keeps them" "Georg Cantor, Emil Artin, Otto Schreier" "$(shown)"
-mouse to $(cell 23) wait .3; expect "others are still shown while pointed at" "Joseph Liouville" "$(shown)"
-mouse to $((X + 150)) $line wait .3; expect "then the kept ones again" "Georg Cantor, Emil Artin, Otto Schreier" "$(shown)"
+expect "a click on the day keeps them" "$three" "$(shown)"
+mouse to $(cell 23) wait .3; expect "others are still shown while pointed at" "$(on 3 24)" "$(shown)"
+mouse to $((X + 150)) $line wait .3; expect "then the kept ones again" "$three" "$(shown)"
 mouse to $(cell 2) wait .1 click to $((X + 150)) $line wait .3; expect "a second click lets go" "$pi" "$(shown)"
 expect "and the travel log is the week's again" "This week" "$(js calendar.travel.label)"
 mouse to $(cell 10) wait .1 click wait .1 to $((X + 150)) $line wait .3
@@ -31,7 +33,7 @@ expect "a day without birthdays can be kept too" "10 " "$(js calendar.held) $(sh
 expect "with its travel log" "Thu, 11 March" "$(js calendar.travel.label)"
 mouse to $(cell 2) wait .1 click wait .1
 mouse to $((X + 150)) $((line + 42)) wait .1 click wait .3
-shot bar birthdays-bar >/dev/null; expect "a click opens the article" 1 "$(grep -c 'OPEN,https://en.wikipedia.org/wiki/Emil_Artin' "$RUN/log")"
+shot bar birthdays-bar >/dev/null; expect "a click opens the article" 1 "$(grep -cF "OPEN,$(js 'Birthdays.link(Birthdays.on(new Date(2027, 2, 3))[1])')" "$RUN/log")"
 expect "and closes the calendar" false "$(js calendar.visible)"
 js 'calendar.visible = true' >/dev/null; sleep .4; expect "opened again: today's" "$pi" "$(shown)"
 js 'calendar.offset = 1' >/dev/null; sleep .3; expect "another month: nobody until pointed at" "" "$(shown)"; shot calendar.face birthdays-april >/dev/null
